@@ -118,6 +118,20 @@ const money = (v) => "$" + v;
 function Twin({ now, next, fmt = money }) {
   return <>{fmt(now)}{next != null && next !== now && <s>/{String(fmt(next)).replace("$", "")}</s>}</>;
 }
+/* The card's illustration, from art/<code>.webp - the same pictures as the printed
+   Blueprints, cut down to 480 px wide so all sixty weigh about 0.8 MB together.
+   A card whose picture is missing or fails to load simply has no strip: the art is
+   decoration, and a broken-image box would look worse than nothing. */
+function CardArt({ code }) {
+  const [ok, setOk] = React.useState(true);
+  if (!ok || !code) return null;
+  return (
+    <div className="pu-card-art" aria-hidden="true">
+      <img src={"art/" + code + ".webp"} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setOk(false)} />
+    </div>
+  );
+}
+
 export function BlueprintCard({ face, color, mode = "hand", grow, live, flipped, compact, footer, onClick, disabled, width, note }) {
   const f = face;
   const built = mode === "built";
@@ -148,6 +162,7 @@ export function BlueprintCard({ face, color, mode = "hand", grow, live, flipped,
         <span className="pu-code">{f.code}</span>
       </div>
       <div className="pu-card-title">{t(f.name)}</div>
+      <CardArt code={f.code} />
 
       <div className="pu-card-q">
         <div className="pu-vert"><span>{t("Every quarter")}</span></div>
