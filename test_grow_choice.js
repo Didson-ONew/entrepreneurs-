@@ -173,5 +173,21 @@ console.log("\nThe wiring in the page");
   check("the built page carries all of it", built.includes("stack on a plot it stands on") && built.includes("Don't raise anything") && built.includes("plot value"));
 }
 
+/* A Resort Developer whose Hospitality stands on rented ground: stacking must still be
+   offered, beside spreading. Only owned plots used to be listed for a storey, so this
+   player saw the spreading option alone - reported from a live game. */
+{
+  const st = E.initGame(2, 9, ["Me"], undefined, true);
+  const me = st.players[0], landlord = st.players[1];
+  persona(me, "customer_or");
+  const pk = roomyPlot(st, 2);
+  const biz = plant(st, me, "HO", 1, [pk]);
+  st.board.owner[pk] = landlord.id;                       // the building stands on rented land
+  const side = freeAround(st, pk)[0]; st.board.owner[side] = me.id;   // and an owned plot beside it
+  const opts = E.growOptions(st, me, biz);
+  check("rented ground: spreading is offered", opts.some((o) => o.dir === "H" && o.plot === side));
+  check("rented ground: stacking is offered too", opts.some((o) => o.dir === "V" && o.plot === pk), JSON.stringify(opts));
+}
+
 console.log(fails ? `\n${fails} of ${n} check(s) failed\n` : `\nall ${n} checks passed\n`);
 process.exit(fails ? 1 : 0);

@@ -345,6 +345,7 @@ export default {
   "No microphone found on this device.": "在这台设备上没有找到麦克风。",
   "No more eligible adjacent plots — this cluster can't be completed here. Cancel and try elsewhere, or buy more land first.": "没有更多符合条件的相邻地块——这个地块组在这里拼不完。取消后换个地方，或者先多买些地。",
   "No open slot on {0}.": "{0} 上没有空位。",
+  "Cards in hand ({0})": "手牌（{0}）",
   "No points scored yet.": "还没有得分。",
   "No points scored.": "没有得分。",
   "No relay is set up on this server, so a direct path has to exist between the two of you. Mobile networks usually block one. On wifi it should connect; otherwise use chat, or ask the host to configure a TURN relay.": "这台服务器没有配置中继，所以你们两人之间必须存在直连通路。移动网络通常会挡住它。用 wifi 一般能连上；否则改用文字聊天，或者请房主配置一个 TURN 中继。",
