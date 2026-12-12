@@ -5285,6 +5285,27 @@ const msgText = (m) => (m && typeof m === "object" ? t(m.k, ...(m.a || [])) : t(
 const epText = (e) => (e.k === undefined ? t(e.label)
   : t(e.k, ...(e.a || []).map((x) => (typeof x === "string" ? t(x) : x))));
 
+/* The cards a player holds, for the standings pop-up. Drafted Blueprints are public -
+   at the table they lie face up under the player's strip, up to five - so anyone may
+   read what a rival could launch next. */
+function HandList({ p }) {
+  const hand = p.hand || [];
+  return (
+    <div className="mb-1.5 pb-1.5" style={{ borderBottom: "1px solid #d4d4d7" }}>
+      <div className="text-[9px] uppercase tracking-wide text-gray-500 mb-0.5">{t("Cards in hand ({0})", hand.length)}</div>
+      {!hand.length && <div className="text-[10px] text-gray-500 italic">{t("None yet.")}</div>}
+      {hand.map((bp, i) => (
+        <div key={i} className="flex items-center gap-1.5 text-[10px] leading-tight py-px">
+          <span style={{ width: 8, height: 8, borderRadius: 2, flex: "none", backgroundColor: IND_COLOR[bp.ind] }} />
+          <span className="flex-1" style={{ color: "#1d1f20" }}>{t(bp.name)}</span>
+          <span className="font-mono text-gray-500">{bp.ind} L{bp.lvl}</span>
+          <span className="font-mono" style={{ color: "#1f6f9c" }}>${bp.setup}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function EPBreakdown({ hover }) {
   if (!hover || !hover.p) return null;
   const p = hover.p;
@@ -5304,6 +5325,7 @@ function EPBreakdown({ hover }) {
         <span className="text-xs font-bold" style={{ color: PLAYER_COLORS[p.id] }}>{p.name}</span>
         <span className="text-xs font-bold font-mono" style={{ color: "#416180" }}>{epTotal(p).toFixed(0)} EP</span>
       </div>
+      <HandList p={p} />
       {!log.length && <div className="text-[10px] text-gray-500 italic">{t("No points scored yet.")}</div>}
       {log.length > 0 && (
         <>
@@ -5521,7 +5543,14 @@ function growOptions(state, p, b) {
   const out = [];
   for (const dir of upgradeDirs(p, b)) {
     if (dir === "H") adjacentOwnedFreePlots(state.board, b.footprint).forEach((plot) => out.push({ plot, dir }));
-    else b.footprint.filter((pk) => state.board.owner[pk] === p.id).forEach((plot) => out.push({ plot, dir }));
+    /* Every plot the building stands on, the player's own first. Only the owned ones
+       used to be offered, but a company may stand on land it rents, and the engine
+       stacks there happily (the rent for the new storey going to the landlord). A
+       Resort Developer on rented ground was therefore shown the spreading option alone
+       and never asked about stacking - and with one option left, the button skipped
+       the question and spread. */
+    else [...b.footprint].sort((x, y) => (state.board.owner[y] === p.id) - (state.board.owner[x] === p.id))
+      .forEach((plot) => out.push({ plot, dir }));
   }
   return out;
 }

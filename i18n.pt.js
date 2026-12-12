@@ -343,6 +343,7 @@ export default {
   "No microphone found on this device.": "Nenhum microfone encontrado neste aparelho.",
   "No more eligible adjacent plots — this cluster can't be completed here. Cancel and try elsewhere, or buy more land first.": "Não há mais lotes adjacentes elegíveis — este agrupamento não pode ser completado aqui. Cancele e tente em outro lugar, ou compre mais terreno antes.",
   "No open slot on {0}.": "Nenhum espaço livre em {0}.",
+  "Cards in hand ({0})": "Cartas na mão ({0})",
   "No points scored yet.": "Nenhum ponto marcado ainda.",
   "No points scored.": "Nenhum ponto marcado.",
   "No relay is set up on this server, so a direct path has to exist between the two of you. Mobile networks usually block one. On wifi it should connect; otherwise use chat, or ask the host to configure a TURN relay.": "Não há retransmissor configurado neste servidor, então precisa existir um caminho direto entre vocês dois. Redes móveis costumam bloquear isso. No wifi deve conectar; se não, use o chat, ou peça ao anfitrião para configurar um retransmissor TURN.",
