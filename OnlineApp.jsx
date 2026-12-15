@@ -932,7 +932,7 @@ function TablePanel({ me, chat, onSend }) {
 
   return (
     <Floating>
-      <div style={{ position: "fixed", right: 10, bottom: 10, zIndex: 9997, width: open ? 300 : "auto" }}>
+      <div data-float={open ? undefined : "bottom"} style={{ position: "fixed", right: 10, bottom: 10, zIndex: 9997, width: open ? 300 : "auto" }}>
         {!open && (
           <button onClick={() => setOpen(true)}
             style={{ ...btn, backgroundColor: "#ffffff", border: "1px solid #749dc4", color: "#416180",
@@ -1263,7 +1263,7 @@ function OnlineTable({ onTable }) {
           about. Telling them to upload EntrepreneursGame.jsx was advice for the
           host shown to everybody at the table. */}
       {rulesMismatch && (
-        <div style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 9998,
+        <div data-float="top" style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 9998,
           backgroundColor: "#edddd2", borderBottom: "1px solid #dccb93",
           color: "#8a6500", fontSize: 12, padding: "6px 10px", textAlign: "center" }}>
           {t("This page and the server are on different rules")}
@@ -1279,7 +1279,7 @@ function OnlineTable({ onTable }) {
       {/* Above every banner, and below the one banner that is still full width: the
           rules-mismatch notice is rare and wants the whole top edge, so the cluster
           steps down out of its way rather than hiding beneath it. */}
-      <div style={{ position: "fixed", top: rulesMismatch ? 34 : 6, right: 8, zIndex: 9999,
+      <div data-float="top" className={rulesMismatch ? "float-cluster float-cluster-low" : "float-cluster"} style={{ position: "fixed", top: rulesMismatch ? 34 : 6, right: 8, zIndex: 9999,
         display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end",
         maxWidth: "calc(100vw - 16px)" }}>
         {me.spectator && (

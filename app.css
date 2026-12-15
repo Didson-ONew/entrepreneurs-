@@ -510,3 +510,13 @@ button { border-radius: 2px; }
 /* --- states are themed, never the browser's defaults --- */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 ::selection { background: var(--accent-200); color: var(--ink); }
+
+/* On a phone the floating bars no longer fit side by side: the room cluster drops
+   under the feedback button instead of sliding beneath it, and the bottom pills
+   wrap short of the Table button. useFloatingRoom pads the page for whatever
+   height that comes to. */
+@media (max-width: 640px) {
+  .float-cluster { top: 46px !important; }
+  .float-cluster-low { top: 74px !important; }
+  .float-pills { max-width: calc(100vw - 104px) !important; }
+}
