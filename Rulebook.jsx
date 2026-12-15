@@ -117,6 +117,49 @@ function sectionText(s) {
 }
 const SEARCH_INDEX = Object.fromEntries(Object.entries(BOOKS).map(([code, b]) => [code, b.book.map(sectionText)]));
 
+/* Room for the floating chrome. The buttons pinned to the top and bottom edges
+   (feedback, the online cluster, the rulebook/records pills, the Table button)
+   float over the page, so at the very top or bottom of a scroll they covered the
+   title, the quarter track or the last lines of the log - on a phone above all,
+   where they wrap to two rows. Each marks itself data-float="top" or "bottom";
+   this measures how far they reach into the window and pads the page by that
+   much, so scrolled all the way, nothing sits under them. */
+export function useFloatingRoom() {
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    let raf = 0, ro = null, seen = [];
+    const measure = () => {
+      raf = 0;
+      const vh = window.innerHeight;
+      let top = 0, bottom = 0;
+      const els = document.querySelectorAll("[data-float]");
+      /* Re-observe only when the set of bars changed: observe() reports at once,
+         so doing it every time would measure on every frame for ever. */
+      if (ro && (els.length !== seen.length || [...els].some((el, i) => el !== seen[i]))) {
+        seen = [...els]; ro.disconnect(); seen.forEach((el) => ro.observe(el));
+      }
+      els.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        if (el.dataset.float === "top") top = Math.max(top, r.bottom);
+        else bottom = Math.max(bottom, vh - r.top);
+      });
+      const pad = (v) => (v > 0 ? Math.min(Math.ceil(v) + 6, 160) + "px" : "");
+      document.body.style.paddingTop = pad(top);
+      document.body.style.paddingBottom = pad(bottom);
+    };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
+    ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    /* Bars come and go (the mismatch banner, the Table panel opening): any change
+       to the page's tree re-measures, at most once a frame. */
+    const mo = new MutationObserver(schedule);
+    mo.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", schedule);
+    schedule();
+    return () => { mo.disconnect(); if (ro) ro.disconnect(); window.removeEventListener("resize", schedule); if (raf) cancelAnimationFrame(raf); };
+  }, []);
+}
+
 export function Rulebook({ onClose }) {
   const lang = useLang();
   const { book: RULEBOOK, edition, sub, title } = bookFor(lang);
@@ -390,6 +433,7 @@ export function LiveCounts({ counts }) {
    code and the quarter - so a note written mid-game arrives already saying which
    game it was about. Nothing here needs it; it is passed straight through. */
 export default function SiteChrome({ table }) {
+  useFloatingRoom();
   const [open, setOpen] = useState(null);        // "rules" | "records" | "feedback" | null
   const counts = useLiveCounts();
   const access = useFeedbackAccess();
@@ -413,7 +457,7 @@ export default function SiteChrome({ table }) {
           board's own title sits top left, so the middle is the one place it can
           stand without covering something. */}
       {access.server && (
-        <div style={{ position: "fixed", top: 6, left: "50%", transform: "translateX(-50%)",
+        <div data-float="top" style={{ position: "fixed", top: 6, left: "50%", transform: "translateX(-50%)",
           zIndex: 9995, maxWidth: "calc(100vw - 16px)" }}>
           <button onClick={() => setOpen("feedback")}
             title={access.admin ? t("Write in, read what came in, and see who is playing") : t("Tell the designer how it played (Esc closes)")}
@@ -428,7 +472,7 @@ export default function SiteChrome({ table }) {
           </button>
         </div>
       )}
-      <div style={{ position: "fixed", left: 8, bottom: 8, zIndex: 9994,
+      <div data-float="bottom" className="float-pills" style={{ position: "fixed", left: 8, bottom: 8, zIndex: 9994,
         display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", maxWidth: "calc(100vw - 16px)" }}>
         <LanguageSwitch style={pill("#eef2f9", "#b9c4d9", "#2c3444")} />
         <button onClick={() => setOpen("rules")} title={t("Read the rules (Esc closes)")}
