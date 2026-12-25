@@ -25,7 +25,47 @@ const btn = (bg, fg) => ({
    Guests play exactly as they always have, under any name nobody has registered. */
 const link = { background: "none", border: "none", padding: 0, cursor: "pointer", font: "inherit" };
 
-function AccountPanel({ account, setAccount, onName }) {
+/* The lobby is two numbered steps - who you are, then which table - because the
+   first people to try it could not find where to make an account, nor tell
+   "join my friend's table" from "start my own". Each step is one card. */
+const card = { backgroundColor: "#fafafb", border: "1px solid #d4d4d7", borderRadius: 10, padding: 14, marginBottom: 14 };
+const help = { fontSize: 12, lineHeight: 1.45, color: "#5d5d60" };
+const bigBtn = (bg, fg, border) => ({
+  width: "100%", padding: "12px 14px", borderRadius: 8, fontSize: 15, fontWeight: 700,
+  backgroundColor: bg, color: fg, border: border ? `1.5px solid ${border}` : "none", cursor: "pointer",
+});
+function StepHead({ n, title }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+      <span aria-hidden="true" style={{ width: 24, height: 24, borderRadius: 999, flex: "none", display: "inline-flex",
+        alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800,
+        backgroundColor: "#2c455d", color: "#ffffff" }}>{n}</span>
+      <span style={{ fontSize: 16, fontWeight: 800, color: "#1d1f20" }}>{title}</span>
+    </div>
+  );
+}
+function OrLine({ children }) {
+  const rule = { flex: 1, height: 1, backgroundColor: "#d4d4d7" };
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "12px 0", fontSize: 12, fontWeight: 600, color: "#6f6f72" }}>
+      <span style={rule} />{children}<span style={rule} />
+    </div>
+  );
+}
+
+/* A room code out of whatever a friend sent: the bare code, a sentence around it,
+   or the invite link. Codes are six hex characters. */
+const cleanCode = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+const codeFrom = (text) => {
+  const s = String(text || "");
+  const inLink = s.match(/[?&#]room=([0-9a-fA-F]{6})(?![0-9a-zA-Z])/);
+  if (inLink) return inLink[1].toUpperCase();
+  const all = s.toUpperCase().match(/(?<![0-9A-Z])[0-9A-F]{6}(?![0-9A-Z])/g) || [];
+  return all.find((x) => /\d/.test(x)) || all[0] || cleanCode(s);
+};
+const inviteLink = (code) => `${window.location.origin}${window.location.pathname}?room=${code}`;
+
+function AccountPanel({ account, setAccount, onName, children }) {
   const [pane, setPane] = useState(null);        // null | signin | register | forgot | reset
   const [form, setForm] = useState({});
   const [err, setErr] = useState("");
@@ -87,35 +127,39 @@ function AccountPanel({ account, setAccount, onName }) {
 
   if (account) {
     return (
-      <div className="rounded-lg px-3 py-2 mb-3 flex items-center justify-between"
-        style={{ backgroundColor: "#fafafb", border: "1px solid #749dc4" }}>
-        <div className="text-[11px]" style={{ color: "#416180" }}>
-          {t("Signed in as")} <b>{account.name}</b>
-          <div className="text-[10px]" style={{ color: "#6f6f72" }}>{t("Only you can play under this name.")}</div>
+      <div style={{ ...card, borderColor: "#749dc4" }}>
+        <StepHead n={1} title={t("Who is playing?")} />
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+          <div style={{ fontSize: 14, color: "#2c455d" }}>
+            <span aria-hidden="true" style={{ color: "#2f7d4f", fontWeight: 800 }}>{"\u2713 "}</span>
+            {t("Signed in as")} <b>{account.name}</b>
+            <div style={help}>{t("Only you can play under this name.")}</div>
+          </div>
+          <button style={{ ...link, color: "#5d5d60", fontSize: 13, textDecoration: "underline", flex: "none" }}
+            onClick={() => send("/api/logout", {}, () => { setAccount(null); accountChanged(); })} disabled={busy}>{t("Sign out")}</button>
         </div>
-        <button style={{ ...link, color: "#5d5d60", fontSize: 11 }}
-          onClick={() => send("/api/logout", {}, () => { setAccount(null); accountChanged(); })} disabled={busy}>{t("Sign out")}</button>
       </div>
     );
   }
 
   const fieldset = (
-    <div className="rounded-lg p-3 mb-3" style={{ backgroundColor: "#fafafb" }}>
+    <div style={{ ...card, borderColor: "#749dc4" }}>
+      <StepHead n={1} title={t("Who is playing?")} />
       {pane === "signin" && (<>
-        <div className="text-xs font-bold text-gray-300 uppercase tracking-wide mb-2">{t("Sign in")}</div>
+        <div style={{ fontSize: 14, fontWeight: 800, color: "#2c455d", marginBottom: 8 }}>{t("Sign in")}</div>
         <input style={field} placeholder={t("Your name")} value={form.name || ""} onChange={set("name")} maxLength={24} />
         <input style={field} type="password" placeholder="Password" value={form.password || ""} onChange={set("password")} />
-        <button disabled={busy} style={btn("#5980a6", "#ffffff")}
+        <button disabled={busy} style={bigBtn("#2c5d8a", "#ffffff")}
           onClick={() => send("/api/login", { name: form.name, password: form.password }, done)}>{t("Sign in")}</button>
-        <div className="flex justify-between mt-2 text-[10px]">
-          <button style={{ ...link, color: "#416180" }} onClick={() => open("register")}>{t("Create an account")}</button>
-          <button style={{ ...link, color: "#5d5d60" }} onClick={() => open("forgot")}>{t("Forgot password")}</button>
+        <div className="flex justify-between" style={{ marginTop: 10, fontSize: 13 }}>
+          <button style={{ ...link, color: "#2c5d8a", textDecoration: "underline" }} onClick={() => open("register")}>{t("Create an account")}</button>
+          <button style={{ ...link, color: "#5d5d60", textDecoration: "underline" }} onClick={() => open("forgot")}>{t("Forgot password")}</button>
         </div>
       </>)}
 
       {pane === "register" && (<>
-        <div className="text-xs font-bold text-gray-300 uppercase tracking-wide mb-2">{t("Create an account")}</div>
-        <div className="text-[10px] text-gray-500 mb-2">
+        <div style={{ fontSize: 14, fontWeight: 800, color: "#2c455d", marginBottom: 8 }}>{t("Create an account")}</div>
+        <div style={{ ...help, marginBottom: 8 }}>
           {t("This reserves your name, so nobody else can play as you and change your record.")}
         </div>
         <input style={field} placeholder={t("Your name")} value={form.name || ""} onChange={set("name")} maxLength={24} />
@@ -123,7 +167,7 @@ function AccountPanel({ account, setAccount, onName }) {
           value={form.password || ""} onChange={set("password")} />
         {/* No address is asked for. Recovery is the question below, and collecting one
             the game will never write to is taking something for nothing. */}
-        <div className="text-[10px] text-gray-500 mt-1 mb-1">
+        <div style={{ ...help, margin: "4px 0" }}>
           {t("Pick a question. If you forget your password, answering it is how you set a new one. Choose something you will still know in a month.")}
         </div>
         <select style={{ ...field, cursor: "pointer" }} value={form.question || ""} onChange={set("question")}>
@@ -131,19 +175,19 @@ function AccountPanel({ account, setAccount, onName }) {
           {questions.map((q) => <option key={q.key} value={q.key}>{q.text}</option>)}
         </select>
         <input style={field} placeholder={t("Your answer")} value={form.answer || ""} onChange={set("answer")} maxLength={120} />
-        <button disabled={busy} style={btn("#5980a6", "#ffffff")}
+        <button disabled={busy} style={bigBtn("#2c5d8a", "#ffffff")}
           onClick={() => send("/api/register", { name: form.name, password: form.password,
             question: form.question, answer: form.answer }, done)}>
           {t("Create account")}
         </button>
-        <div className="mt-2 text-[10px]">
-          <button style={{ ...link, color: "#5d5d60" }} onClick={() => open("signin")}>{t("I already have one")}</button>
+        <div style={{ marginTop: 10, fontSize: 13 }}>
+          <button style={{ ...link, color: "#5d5d60", textDecoration: "underline" }} onClick={() => open("signin")}>{t("I already have one")}</button>
         </div>
       </>)}
 
       {pane === "forgot" && (<>
-        <div className="text-xs font-bold text-gray-300 uppercase tracking-wide mb-2">{t("Forgot your password")}</div>
-        <div className="text-[10px] text-gray-500 mb-2">
+        <div style={{ fontSize: 14, fontWeight: 800, color: "#2c455d", marginBottom: 8 }}>{t("Forgot your password")}</div>
+        <div style={{ ...help, marginBottom: 8 }}>
           {t("Type your name and answer the question you chose when you registered.")}
         </div>
         <input style={field} placeholder={t("Your name")} value={form.name || ""} onChange={set("name")} maxLength={24} />
@@ -155,26 +199,26 @@ function AccountPanel({ account, setAccount, onName }) {
           })}>
           {t("Continue")}
         </button>
-        <div className="mt-2 text-[10px]">
-          <button style={{ ...link, color: "#5d5d60" }} onClick={() => open("signin")}>{t("Back to sign in")}</button>
+        <div style={{ marginTop: 10, fontSize: 13 }}>
+          <button style={{ ...link, color: "#5d5d60", textDecoration: "underline" }} onClick={() => open("signin")}>{t("Back to sign in")}</button>
         </div>
       </>)}
 
       {pane === "answer" && (<>
-        <div className="text-xs font-bold text-gray-300 uppercase tracking-wide mb-2">{t("Your question")}</div>
-        <div className="text-[11px] mb-2" style={{ color: "#416180" }}>{question}</div>
+        <div style={{ fontSize: 14, fontWeight: 800, color: "#2c455d", marginBottom: 8 }}>{t("Your question")}</div>
+        <div style={{ fontSize: 14, marginBottom: 8, color: "#416180" }}>{question}</div>
         <input style={field} placeholder={t("Your answer")} value={form.answer || ""} onChange={set("answer")} maxLength={120} />
         <input style={field} type="password" placeholder={t("New password (8 characters or more)")}
           value={form.password || ""} onChange={set("password")} />
-        <button disabled={busy} style={btn("#5980a6", "#ffffff")}
+        <button disabled={busy} style={bigBtn("#2c5d8a", "#ffffff")}
           onClick={() => send("/api/recover", { name: form.name, answer: form.answer, password: form.password }, done)}>
           {t("Set password and sign in")}
         </button>
-        <div className="text-[10px] text-gray-500 mt-2">
+        <div style={{ ...help, marginTop: 8 }}>
           {t("Your old password cannot be shown to you — it is stored scrambled, which is what keeps it safe even if the file is stolen. Setting a new one is the way back in.")}
         </div>
-        <div className="mt-2 text-[10px]">
-          <button style={{ ...link, color: "#5d5d60" }} onClick={() => open("forgot")}>{t("Wrong name")}</button>
+        <div style={{ marginTop: 10, fontSize: 13 }}>
+          <button style={{ ...link, color: "#5d5d60", textDecoration: "underline" }} onClick={() => open("forgot")}>{t("Wrong name")}</button>
         </div>
       </>)}
 
@@ -185,32 +229,39 @@ function AccountPanel({ account, setAccount, onName }) {
           button. */}
 
       {pane === "reset" && (<>
-        <div className="text-xs font-bold text-gray-300 uppercase tracking-wide mb-2">{t("Choose a new password")}</div>
+        <div style={{ fontSize: 14, fontWeight: 800, color: "#2c455d", marginBottom: 8 }}>{t("Choose a new password")}</div>
         <input style={field} type="password" placeholder={t("New password (8 characters or more)")}
           value={form.password || ""} onChange={set("password")} />
-        <button disabled={busy} style={btn("#5980a6", "#ffffff")}
+        <button disabled={busy} style={bigBtn("#2c5d8a", "#ffffff")}
           onClick={() => send("/api/reset", { token: resetToken, password: form.password }, done)}>
           {t("Set password and sign in")}
         </button>
       </>)}
 
-      {err && <div className="text-[10px] mt-2" style={{ color: "#b3261a" }}>{err}</div>}
-      {note && <div className="text-[10px] mt-2" style={{ color: "#416180" }}>{note}</div>}
+      {err && <div role="alert" style={{ fontSize: 13, marginTop: 8, color: "#b3261a" }}>{err}</div>}
+      {note && <div style={{ fontSize: 13, marginTop: 8, color: "#416180" }}>{note}</div>}
       {pane !== "reset" && pane !== "answer" && (
-        <div className="mt-2 text-[10px]">
-          <button style={{ ...link, color: "#6f6f72" }} onClick={() => setPane(null)}>{t("Not now — play as a guest")}</button>
+        <div style={{ marginTop: 10, fontSize: 13 }}>
+          <button style={{ ...link, color: "#5d5d60", textDecoration: "underline" }} onClick={() => setPane(null)}>{t("Not now — play as a guest")}</button>
         </div>
       )}
     </div>
   );
 
   if (pane) return fieldset;
+  /* An account is the way in that is offered first, as a button nobody can miss;
+     it used to be two words of small print. Playing as a guest stays one field
+     away, underneath - it costs nothing extra, it is simply second. */
   return (
-    <div className="text-[10px] mb-3" style={{ color: "#6f6f72" }}>
-      {t("Playing as a guest.")}{" "}
-      <button style={{ ...link, color: "#416180" }} onClick={() => open("signin")}>{t("Sign in")}</button>
-      {" " + t("or") + " "}
-      <button style={{ ...link, color: "#416180" }} onClick={() => open("register")}>{t("reserve your name")}</button>.
+    <div style={card}>
+      <StepHead n={1} title={t("Who is playing?")} />
+      <button style={bigBtn("#2c5d8a", "#ffffff")} onClick={() => open("register")}>{t("Create a free account")}</button>
+      <div style={{ ...help, margin: "6px 2px 10px" }}>
+        {t("Your name becomes yours alone, your record is kept under it, and your games open on any device.")}
+      </div>
+      <button style={bigBtn("#ffffff", "#2c5d8a", "#2c5d8a")} onClick={() => open("signin")}>{t("I already have an account")}</button>
+      <OrLine>{t("or play as a guest")}</OrLine>
+      {children}
     </div>
   );
 }
@@ -224,6 +275,20 @@ function Lobby({ onEnter }) {
   const [returning, setReturning] = useState(false);
   const [nick, setNick] = useState(null);
   const [account, setAccount] = useState(null);
+  const [invited, setInvited] = useState(false);
+  const nameRef = useRef(null);
+
+  /* An invite link (…?room=6EB790) fills the code in, so the friend who was sent
+     it has one thing left to do: say who they are and press Join. */
+  useEffect(() => {
+    const c = codeFrom(window.location.search);
+    if (/^[0-9A-F]{6}$/.test(c) && /[?&]room=/.test(window.location.search)) { setCode(c); setInvited(true); }
+  }, []);
+  const canPaste = typeof navigator !== "undefined" && !!(navigator.clipboard && navigator.clipboard.readText);
+  const pasteCode = async () => {
+    try { const c = codeFrom(await navigator.clipboard.readText()); if (c) { setCode(c); setErr(""); } }
+    catch (_) { setErr(t("Could not read the clipboard — press and hold the code box and choose Paste.")); }
+  };
 
   /* Are we signed in? Asked once, and again after anything that changes it. */
   useEffect(() => {
@@ -269,7 +334,11 @@ function Lobby({ onEnter }) {
   }, [name]);
 
   const go = async (fn) => {
-    if (!name.trim()) return setErr(t("Enter your name first."));
+    if (!name.trim()) {
+      /* Say it AND go there: the name box is a card above the button just pressed. */
+      if (nameRef.current) { nameRef.current.focus(); nameRef.current.scrollIntoView({ block: "center", behavior: "smooth" }); }
+      return setErr(t("Enter your name first."));
+    }
     setBusy(true); setErr("");
     try { await fn(); } catch (e) { setErr(t("Could not reach the server.")); }
     setBusy(false);
@@ -309,8 +378,10 @@ function Lobby({ onEnter }) {
 
   const join = () => go(async () => {
     if (!code.trim()) return setErr(t("Enter the room code."));
-    const r = await api("/api/join", { code: code.trim().toUpperCase(), name: name.trim() });
+    const r = await api("/api/join", { code: cleanCode(code), name: name.trim() });
     if (r.body.error) return setErr(r.body.error);
+    // the invite has been used: a refresh after leaving should not offer it again
+    if (invited && window.history.replaceState) window.history.replaceState({}, "", window.location.pathname);
     onEnter({ code: r.body.code, token: r.body.token, seat: r.body.seat, host: false,
       name: name.trim(), spectator: !!r.body.spectator });
   });
@@ -326,11 +397,11 @@ function Lobby({ onEnter }) {
   };
 
   const yourGames = mine.signedIn && mine.games.length ? (
-    <div className="rounded-lg p-3 mb-3" style={{ backgroundColor: "#fafafb", border: "1px solid #749dc4" }}>
-      <div className="text-xs font-bold uppercase tracking-wide mb-1" style={{ color: "#416180" }}>
+    <div style={{ ...card, borderColor: "#749dc4" }}>
+      <div style={{ fontSize: 14, fontWeight: 800, color: "#2c455d", marginBottom: 4 }}>
         {t("Your games ({0})", mine.games.length)}
       </div>
-      <div className="text-[10px] text-gray-500 mb-2">
+      <div style={{ ...help, marginBottom: 8 }}>
         {t("Every table you are sitting at. Open any of them from any device while you are signed in.")}
       </div>
       {mine.games.map((g) => (
@@ -339,18 +410,18 @@ function Lobby({ onEnter }) {
           style={{ backgroundColor: "#f5f5f8",
             border: `1px solid ${g.yourTurn ? "#5980a6" : "#d4d4d7"}`, cursor: "pointer" }}>
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px]" style={{ color: "#2b2b2d" }}>{g.code}</span>
+            <span className="font-mono"  style={{ color: "#2b2b2d", fontSize: 14, fontWeight: 700 }}>{g.code}</span>
             {g.yourTurn
-              ? <span className="text-[10px] font-bold" style={{ color: "#416180" }}>{t("your turn")}</span>
-              : <span className="text-[10px]" style={{ color: "#6f6f72" }}>
+              ? <span style={{ fontSize: 12, fontWeight: 800, color: "#2c5d8a" }}>{t("your turn")}</span>
+              : <span style={{ fontSize: 12, color: "#6f6f72" }}>
                   {g.started ? t("waiting on someone else") : t("not started")}
                 </span>}
           </div>
-          <div className="text-[10px] mt-0.5" style={{ color: "#5d5d60" }}>
+          <div style={{ fontSize: 12, marginTop: 2, color: "#5d5d60" }}>
             {g.started ? t("Year {0}, Q{1}", Math.ceil(g.quarter / 4), g.quarter) : t("in the waiting room")}
             {" \u00b7 "}{g.players.join(", ")}
           </div>
-          <div className="text-[9px] mt-0.5" style={{ color: "#6f6f72" }}>
+          <div style={{ fontSize: 11, marginTop: 2, color: "#6f6f72" }}>
             {t("closes in {0} if nobody plays", untilRetired(g.retiresAt))}
           </div>
         </button>
@@ -358,82 +429,118 @@ function Lobby({ onEnter }) {
     </div>
   ) : null;
 
+  const note = (color) => ({ fontSize: 12, lineHeight: 1.45, marginTop: -4, marginBottom: 4, color });
+  const codeReady = cleanCode(code).length === 6;
+
   return (
     <div className="w-full min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "#f2f2f3" }}>
-      <div className="rounded-xl p-6" style={{ ...box, width: "100%", maxWidth: 420 }}>
-        <h1 className="text-2xl font-bold text-white tracking-tight mb-1">{t("ENTREPRENEURS")}</h1>
-        <p className="text-sm text-gray-400 mb-5">{t("Play online with friends — 2 to 6 players.")}</p>
+      <div className="rounded-xl" style={{ ...box, width: "100%", maxWidth: 460, padding: 20 }}>
+        <h1 style={{ fontSize: 28, fontWeight: 800, letterSpacing: "0.02em", color: "#1d1f20", fontFamily: "var(--font-head)", lineHeight: 1.1 }}>{t("ENTREPRENEURS")}</h1>
+        <p style={{ fontSize: 14, color: "#5d5d60", margin: "4px 0 16px" }}>{t("Play online with friends — 2 to 6 players.")}</p>
 
+        {/* Step 1 - who you are. The guest's name box is handed to the panel so it
+            sits INSIDE the same card, under the account buttons: one question, one
+            card, the account first and the guest second. */}
         <AccountPanel account={account} setAccount={(u) => { setAccount(u); if (!u) setNick(null); }}
-          onName={(n) => { setName(n); setReturning(false); }} />
+          onName={(n) => { setName(n); setReturning(false); }}>
+          <input ref={nameRef} style={{ ...field, fontSize: 15, padding: "11px 12px" }}
+            placeholder={t("Your name")} value={name} maxLength={16} aria-label={t("Your name")}
+            onChange={(e) => { setName(e.target.value); setReturning(false); setErr(""); }} />
+          {returning && !!name && !(nick && (nick.taken || nick.registered)) && (
+            <div style={note("#416180")}>
+              {t("Welcome back, {0}.", name)} <span style={{ color: "#6f6f72" }}>{t("Not you? Just type over it.")}</span>
+            </div>
+          )}
+          {/* A registered name is not a warning, it is a locked door - say so plainly
+              rather than letting them press Create room and be refused. */}
+          {nick && nick.registered && !nick.yours && (
+            <div style={note("#b3261a")}>
+              <b>{nick.name}</b> {t("is a registered player, so only they can play under it.")}{" "}
+              <span style={{ color: "#6f6f72" }}>{t("Sign in if that is you, or pick another name.")}</span>
+            </div>
+          )}
+          {nick && nick.taken && !nick.registered && (
+            <div style={note("#8a6500")}>
+              {t("Someone else already plays as")} <b>{nick.name}</b>.{" "}
+              {t("Records are kept by name, so your scores would add together in one hall-of-fame row.")}
+              <span style={{ color: "#6f6f72" }}> {t("Add something to tell yourselves apart — or carry on, if it really is you.")}</span>
+            </div>
+          )}
+          {nick && !nick.taken && !nick.registered && nick.mine && !returning && (
+            <div style={note("#416180")}>
+              {t("Your records are under this name.")}{" "}
+              <span style={{ color: "#6f6f72" }}>{t("Create an account above and nobody else can use it.")}</span>
+            </div>
+          )}
+          {!name && <div style={{ ...help, marginTop: -4 }}>{t("Guests play the whole game. The name is not reserved.")}</div>}
+        </AccountPanel>
 
         {yourGames}
 
-        {/* Signed in, the name is your account's and not a free-text field: changing it
-            here would only mean being refused at Create room. Sign out to play as a guest. */}
-        <input style={{ ...field, ...(account ? { color: "#416180", cursor: "not-allowed" } : null) }}
-          placeholder={t("Your name")} value={name} maxLength={16} readOnly={!!account}
-          onChange={(e) => { setName(e.target.value); setReturning(false); }} />
-        {returning && !!name && !account && !(nick && (nick.taken || nick.registered)) && (
-          <div className="text-[10px] -mt-2 mb-3" style={{ color: "#416180" }}>
-            {t("Welcome back, {0}.", name)} <span style={{ color: "#6f6f72" }}>{t("Not you? Just type over it.")}</span>
-          </div>
-        )}
-        {/* A registered name is not a warning, it is a locked door - say so plainly
-            rather than letting them press Create room and be refused. */}
-        {nick && nick.registered && !nick.yours && (
-          <div className="text-[10px] -mt-2 mb-3" style={{ color: "#b3261a" }}>
-            <b>{nick.name}</b> {t("is a registered player, so only they can play under it.")}{" "}
-            <span style={{ color: "#6f6f72" }}>{t("Sign in if that is you, or pick another name.")}</span>
-          </div>
-        )}
-        {nick && nick.taken && !nick.registered && (
-          <div className="text-[10px] -mt-2 mb-3" style={{ color: "#8a6500" }}>
-            {t("Someone else already plays as")} <b>{nick.name}</b>.{" "}
-            {t("Records are kept by name, so your scores would add together in one hall-of-fame row.")}
-            <span style={{ color: "#6f6f72" }}> {t("Add something to tell yourselves apart — or carry on, if it really is you.")}</span>
-          </div>
-        )}
-        {nick && !nick.taken && !nick.registered && nick.mine && !returning && (
-          <div className="text-[10px] -mt-2 mb-3" style={{ color: "#416180" }}>
-            {t("Your records are under this name.")}{" "}
-            <span style={{ color: "#6f6f72" }}>{t("Reserve it above and nobody else can use it.")}</span>
-          </div>
-        )}
+        {/* Step 2 - which table. Joining comes first and is the loud one: the usual
+            newcomer was SENT a code, and the old page put "Create room" above it,
+            so they opened a table of their own and waited there alone. */}
+        <div style={card}>
+          <StepHead n={2} title={t("Choose a table")} />
 
-        <div className="rounded-lg p-3 mb-3" style={{ backgroundColor: "#fafafb" }}>
-          <div className="text-xs font-bold text-gray-300 uppercase tracking-wide mb-2">{t("Start a new game")}</div>
-          <div className="text-[11px] text-gray-500 mb-2">{t("Six chairs in all. Add bots for the chairs you want filled; the rest stay empty.")}</div>
-          <div className="flex gap-1 mb-3">
-            {[0, 1, 2, 3, 4, 5].map((b) => (
-              <button key={b} onClick={() => setBots(b)}
-                className="flex-1 text-[11px] font-semibold px-1 py-1.5 rounded whitespace-nowrap"
-                style={{ backgroundColor: bots === b ? "#5980a6" : "#f5f5f8", color: bots === b ? "#2c455d" : "#5d5d60", border: "none", cursor: "pointer" }}>
-                {t(b === 1 ? "{0} bot" : "{0} bots", b)}
-              </button>
-            ))}
+          <div style={{ border: "2px solid #2c5d8a", borderRadius: 10, padding: 12, backgroundColor: "#eef4fa" }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: "#1d2d3d" }}>{t("Got a code from a friend?")}</div>
+            <div style={{ ...help, margin: "2px 0 8px" }}>
+              {invited
+                ? t("You were invited to table {0}. Say who is playing above, then press Join room.", cleanCode(code))
+                : t("Paste or type the 6-character code they sent you, and you sit at their table.")}
+            </div>
+            <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+              <input className="code-box" style={{ ...field, marginBottom: 0, flex: 1, minWidth: 0, fontSize: 22, fontWeight: 700, textAlign: "center",
+                  padding: "10px 8px", textTransform: "uppercase", letterSpacing: 6, fontFamily: "ui-monospace, monospace",
+                  backgroundColor: "#ffffff", border: `1.5px solid ${codeReady ? "#2c5d8a" : "#9fb4c9"}` }}
+                placeholder={t("ROOM CODE")} value={code} aria-label={t("ROOM CODE")}
+                autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} inputMode="text"
+                onChange={(e) => { setCode(cleanCode(e.target.value)); setErr(""); }}
+                onPaste={(e) => { const c = codeFrom(e.clipboardData.getData("text")); if (c) { e.preventDefault(); setCode(c); setErr(""); } }}
+                onKeyDown={(e) => { if (e.key === "Enter") join(); }} />
+              {canPaste && (
+                <button onClick={pasteCode} title={t("Paste the code you copied")}
+                  style={{ flex: "none", padding: "0 14px", borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: "pointer",
+                    backgroundColor: "#ffffff", color: "#2c5d8a", border: "1.5px solid #2c5d8a" }}>{t("Paste")}</button>
+              )}
+            </div>
+            <button onClick={join} disabled={busy} style={bigBtn("#2c5d8a", "#ffffff")}>{t("Join room")}</button>
+            <p style={{ ...help, fontSize: 11, marginTop: 8 }}>
+              {t("If the game has already started or the table is full, you will join as a watcher — you can see the whole board, chat and talk, but not play.")}
+            </p>
           </div>
-          <button onClick={create} disabled={busy} style={btn("#5980a6", "#ffffff")}>{t("Create room")}</button>
-        </div>
 
-        <div className="rounded-lg p-3" style={{ backgroundColor: "#fafafb" }}>
-          <div className="text-xs font-bold text-gray-300 uppercase tracking-wide mb-2">{t("Join a friend")}</div>
-          <p className="text-[10px] text-gray-500 mb-2">
-            {t("If the game has already started or the table is full, you will join as a watcher — you can see the whole board, chat and talk, but not play.")}
-          </p>
-          <input style={{ ...field, textTransform: "uppercase", letterSpacing: 2, fontFamily: "ui-monospace, monospace" }}
-            placeholder={t("ROOM CODE")} value={code} maxLength={6}
-            onChange={(e) => setCode(e.target.value)} />
-          <button onClick={join} disabled={busy} style={btn("#ececef", "#1d1f20")}>{t("Join room")}</button>
+          <OrLine>{t("or")}</OrLine>
+
+          <div style={{ border: "1px solid #c9c9cc", borderRadius: 10, padding: 12, backgroundColor: "#ffffff" }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: "#1d1f20" }}>{t("Start a new table")}</div>
+            <div style={{ ...help, margin: "2px 0 8px" }}>
+              {t("You get a code to send to your friends. Six chairs in all: add bots for the chairs you want filled, the rest stay empty.")}
+            </div>
+            <div className="flex gap-1" style={{ marginBottom: 10 }}>
+              {[0, 1, 2, 3, 4, 5].map((b) => (
+                <button key={b} onClick={() => setBots(b)} aria-pressed={bots === b}
+                  className="flex-1 whitespace-nowrap"
+                  style={{ fontSize: 12, fontWeight: 700, padding: "8px 2px", borderRadius: 6, cursor: "pointer",
+                    backgroundColor: bots === b ? "#2c455d" : "#f5f5f8", color: bots === b ? "#ffffff" : "#5d5d60",
+                    border: `1px solid ${bots === b ? "#2c455d" : "#d4d4d7"}` }}>
+                  {t(b === 1 ? "{0} bot" : "{0} bots", b)}
+                </button>
+              ))}
+            </div>
+            <button onClick={create} disabled={busy} style={bigBtn("#ffffff", "#2c455d", "#2c455d")}>{t("Create room")}</button>
+          </div>
+
+          {err && <div role="alert" style={{ fontSize: 13, fontWeight: 600, marginTop: 10, padding: "8px 10px", borderRadius: 6,
+            color: "#b3261a", backgroundColor: "#fbeceb", border: "1px solid #e3a59f" }}>{err}</div>}
         </div>
 
         {/* Said before anybody starts a game rather than discovered afterwards. A
             table that goes quiet is closed, and what was played in it is kept. */}
-        <p className="text-[10px] mt-3" style={{ color: "#6f6f72", lineHeight: 1.5 }}>
+        <p style={{ fontSize: 11, color: "#6f6f72", lineHeight: 1.5 }}>
           {t("A game nobody touches for {0} hours is closed, so abandoned tables do not pile up. What was played in it is still recorded — it just does not count towards the statistics, because it never finished.", mine.idleHours || 48)}
         </p>
-
-        {err && <div className="text-xs mt-3" style={{ color: "#b3261a" }}>{err}</div>}
       </div>
     </div>
   );
@@ -497,9 +604,12 @@ function WaitingRoom({ me, lobby, onLeave }) {
         <div className="flex items-center gap-2 mb-4">
           <div className="text-3xl font-bold tracking-widest" style={{ color: "#416180", fontFamily: "ui-monospace, monospace" }}>{me.code}</div>
           <button onClick={() => navigator.clipboard && navigator.clipboard.writeText(me.code)}
-            className="text-[10px] px-2 py-1 rounded" style={{ backgroundColor: "#f5f5f8", color: "#5d5d60", border: "1px solid #c9c9cc", cursor: "pointer" }}>{t("copy")}</button>
+            style={{ fontSize: 12, fontWeight: 600, padding: "6px 10px", borderRadius: 6, backgroundColor: "#f5f5f8", color: "#2c455d", border: "1px solid #c9c9cc", cursor: "pointer" }}>{t("copy")}</button>
+          <button onClick={() => navigator.clipboard && navigator.clipboard.writeText(inviteLink(me.code))}
+            title={t("A link that opens the game with this code already filled in")}
+            style={{ fontSize: 12, fontWeight: 600, padding: "6px 10px", borderRadius: 6, backgroundColor: "#2c5d8a", color: "#ffffff", border: "1px solid #2c5d8a", cursor: "pointer" }}>{t("copy invite link")}</button>
         </div>
-        <p className="text-[11px] text-gray-500 mb-4">{t("Share this code — your friends enter it under “Join a friend”.")}</p>
+        <p style={{ ...help, marginBottom: 16 }}>{t("Send your friends the code or the link. With the code, they paste it under “Got a code from a friend?”; the link fills it in for them.")}</p>
 
         <div className="text-xs font-bold text-gray-300 uppercase tracking-wide mb-2">{t("In the room")}</div>
         <div className="space-y-1.5 mb-4">
