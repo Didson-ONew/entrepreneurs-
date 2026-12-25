@@ -520,3 +520,7 @@ button { border-radius: 2px; }
   .float-cluster-low { top: 74px !important; }
   .float-pills { max-width: calc(100vw - 104px) !important; }
 }
+
+/* The room-code box spaces its six characters wide apart; its placeholder is a
+   phrase, and at that spacing it ran out of the box. */
+.code-box::placeholder { letter-spacing: 1px; font-size: 14px; font-weight: 600; }

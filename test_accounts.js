@@ -311,7 +311,8 @@ section("Passwords");
   await page.goto(BASE, { waitUntil: "networkidle" });
   await sleep(500);
 
-  check("a visitor is told they are a guest", /Playing as a guest/.test(await txt()));
+  check("a visitor is offered an account first, and a guest seat second",
+    /Create a free account[\s\S]*or play as a guest/.test(await txt()));
 
   // typing a registered name warns before the button is pressed
   await page.locator('input[placeholder="Your name"]').fill(nm);
@@ -321,7 +322,7 @@ section("Passwords");
 
   // register a fresh account through the UI
   const newName = `Player${uniq()}`;
-  await page.getByRole("button", { name: "reserve your name" }).click();
+  await page.getByRole("button", { name: "Create a free account" }).click();
   await sleep(200);
   await page.locator('input[placeholder="Your name"]').first().fill(newName);
   await page.locator('input[placeholder*="Password"]').fill("eight is enough");
@@ -339,9 +340,8 @@ section("Passwords");
   await page.reload({ waitUntil: "networkidle" });
   await sleep(700);
   check("and it survives a reload", new RegExp(`Signed in as\\s*${newName}`).test(await txt()));
-  check("the name field is filled in and locked",
-    (await page.locator('input[placeholder="Your name"]').inputValue()) === newName
-    && (await page.locator('input[placeholder="Your name"]').getAttribute("readonly")) !== null);
+  check("signed in, there is no name box left to type a different name into",
+    (await page.locator('input[placeholder="Your name"]').count()) === 0);
 
   // it really can play
   await page.getByRole("button", { name: "Create room" }).click();
@@ -358,7 +358,7 @@ section("Passwords");
     new RegExp(`Signed in as\\s*${newName}`).test(await txt()));
   await page.getByRole("button", { name: "Sign out" }).click();
   await sleep(700);
-  check("signing out returns you to a guest", /Playing as a guest/.test(await txt()));
+  check("signing out returns you to a guest", /or play as a guest/.test(await txt()));
 
   /* This account was made through the UI, which no longer asks for an address - so
      there is nowhere to send a link and none can be minted. That is the point of the
