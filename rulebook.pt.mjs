@@ -135,7 +135,7 @@ export const RULEBOOK_PT = [
         "h": "2. Receber: a melhor faixa que você cumpre por inteiro"
       },
       {
-        "p": "Conte seus ícones de demanda exatamente como este manual descreve e então leia as três faixas da carta no lugar da tabela de faixas. A faixa do meio e a mais alta pedem duas coisas cada: ícones suficientes e um preço de mercado igual ou maior que o impresso. Receba o valor impresso na faixa mais alta em que as duas coisas forem verdade. Se nenhuma for cumprida, você ainda recebe o Mínimo, mesmo sem ícones. Nada é multiplicado."
+        "p": "Conte seus ícones de demanda exatamente como este manual descreve e então leia as três faixas da carta no lugar da tabela de faixas. A faixa do meio e a mais alta pedem duas coisas cada: ícones suficientes e um preço de mercado igual ou maior que o impresso. A carta escreve isso de forma curta: 3i+$5 quer dizer pelo menos 3 ícones e preço de mercado de $5 ou mais. Receba o valor impresso na faixa mais alta em que as duas coisas forem verdade. Se nenhuma for cumprida, você ainda recebe o Mínimo, mesmo sem ícones. Nada é multiplicado."
       },
       {
         "p": "Cada faixa é uma margem sobre a conta de fornecedores da própria carta, definida por quão difícil é entrar no setor dela. Se espalhar em vez de empilhar, um custo de construção alto, um custo de operação alto e poucas linhas de demanda no mapa deixam um setor mais difícil, e os mais difíceis pagam as margens mais generosas. Um prejuízo ou lucro pequeno é $5 no Nível 1, $10 no Nível 2, $15 no Nível 3 e $20 no Nível 4. Um prejuízo grande ou um lucro normal é o dobro disso, e um lucro bom o triplo. Um prejuízo grande pode ser a conta inteira, então o Mínimo de uma carta Fácil paga $0. As partes dos fundos vêm por cima e não contam aqui."
@@ -161,21 +161,21 @@ export const RULEBOOK_PT = [
               "Médio",
               "Varejo, Tecnologia",
               "prejuízo pequeno",
-              "empate",
+              "lucro pequeno",
               "lucro"
             ],
             [
               "Difícil",
               "Manufatura, Saúde",
               "empate",
-              "lucro pequeno",
+              "lucro",
               "lucro bom"
             ]
           ]
         }
       },
       {
-        "p": "A faixa do meio pede o preço base do setor menos $1, em qualquer nível. A faixa mais alta pede o preço base mais $2 no Nível 1, mais $1 no Nível 2, e o próprio preço base a partir do Nível 3. Cada expansão alcança mais demanda, e também deixa o preço da faixa mais alta $1 mais fácil."
+        "p": "A faixa do meio pede o preço base do setor menos $1, em qualquer nível, e a Manufatura e a Tecnologia, que se espalham, pedem menos $2. A faixa mais alta pede o preço base mais $2 no Nível 1, mais $1 no Nível 2, e o próprio preço base a partir do Nível 3. Cada expansão alcança mais demanda, e também deixa o preço da faixa mais alta $1 mais fácil."
       },
       {
         "table": {
@@ -194,25 +194,15 @@ export const RULEBOOK_PT = [
               "$5",
               "$4"
             ],
-            [
-              "Hotelaria, Manufatura",
-              "$4",
-              "$7",
-              "$6",
-              "$5"
-            ],
-            [
-              "Saúde, Tecnologia",
-              "$5",
-              "$8",
-              "$7",
-              "$6"
-            ]
+            ["Hotelaria", "$4", "$7", "$6", "$5"],
+            ["Manufatura", "$3", "$7", "$6", "$5"],
+            ["Saúde", "$5", "$8", "$7", "$6"],
+            ["Tecnologia", "$4", "$8", "$7", "$6"]
           ]
         }
       },
       {
-        "p": "Exemplo: uma Montadora de Nível 2 é uma carta Difícil com uma conta de $20. O Mínimo dela paga $20. A faixa do meio, 5 ícones e $4, paga $30. A faixa mais alta, 8 ícones e $6, paga $50. Com 6 ícones a $5 ela recebe $30. Com 9 ícones a $5 ela ainda recebe $30, porque a faixa mais alta precisa de $6. Com 9 ícones a $6 ela recebe $50. Com 3 ícones a $9 ela recebe o Mínimo, $20."
+        "p": "Exemplo: uma Montadora de Nível 2 é uma carta Difícil com uma conta de $20. O Mínimo dela paga $20. A faixa do meio, 5 ícones e $3, paga $40. A faixa mais alta, 8 ícones e $6, paga $50. Com 6 ícones a $5 ela recebe $40. Com 9 ícones a $5 ela ainda recebe $40, porque a faixa mais alta precisa de $6. Com 9 ícones a $6 ela recebe $50. Com 3 ícones a $9 ela recebe o Mínimo, $20."
       },
       {
         "p": "As faixas de todas as cartas, por setor e pelo nível da empresa. Uma empresa expandida lê a linha do seu novo nível."
@@ -270,7 +260,7 @@ export const RULEBOOK_PT = [
               "Nível 1",
               "$10",
               "2",
-              "$15",
+              "$20",
               "3",
               "$25"
             ],
@@ -279,7 +269,7 @@ export const RULEBOOK_PT = [
               "Nível 2",
               "$20",
               "5",
-              "$30",
+              "$40",
               "8",
               "$50"
             ],
@@ -288,7 +278,7 @@ export const RULEBOOK_PT = [
               "Nível 3",
               "$45",
               "7",
-              "$60",
+              "$75",
               "12",
               "$90"
             ],
@@ -297,7 +287,7 @@ export const RULEBOOK_PT = [
               "Nível 4",
               "$100",
               "12",
-              "$120",
+              "$140",
               "20",
               "$160"
             ],
@@ -342,7 +332,7 @@ export const RULEBOOK_PT = [
               "Nível 1",
               "$10",
               "2",
-              "$15",
+              "$20",
               "4",
               "$25"
             ],
@@ -351,7 +341,7 @@ export const RULEBOOK_PT = [
               "Nível 2",
               "$20",
               "5",
-              "$30",
+              "$40",
               "8",
               "$50"
             ],
@@ -360,7 +350,7 @@ export const RULEBOOK_PT = [
               "Nível 3",
               "$40",
               "10",
-              "$55",
+              "$70",
               "16",
               "$85"
             ],
@@ -369,7 +359,7 @@ export const RULEBOOK_PT = [
               "Nível 4",
               "$80",
               "19",
-              "$100",
+              "$120",
               "32",
               "$140"
             ],
@@ -378,7 +368,7 @@ export const RULEBOOK_PT = [
               "Nível 1",
               "$15",
               "2",
-              "$20",
+              "$25",
               "3",
               "$30"
             ],
@@ -387,7 +377,7 @@ export const RULEBOOK_PT = [
               "Nível 2",
               "$30",
               "4",
-              "$40",
+              "$50",
               "6",
               "$60"
             ],
@@ -396,7 +386,7 @@ export const RULEBOOK_PT = [
               "Nível 3",
               "$60",
               "7",
-              "$75",
+              "$90",
               "12",
               "$105"
             ],
@@ -405,7 +395,7 @@ export const RULEBOOK_PT = [
               "Nível 4",
               "$120",
               "14",
-              "$140",
+              "$160",
               "24",
               "$180"
             ],
@@ -414,7 +404,7 @@ export const RULEBOOK_PT = [
               "Nível 1",
               "$5",
               "1",
-              "$10",
+              "$15",
               "2",
               "$20"
             ],
@@ -423,7 +413,7 @@ export const RULEBOOK_PT = [
               "Nível 2",
               "$10",
               "2",
-              "$20",
+              "$30",
               "4",
               "$40"
             ],
@@ -432,7 +422,7 @@ export const RULEBOOK_PT = [
               "Nível 3",
               "$25",
               "3",
-              "$40",
+              "$55",
               "6",
               "$70"
             ],
@@ -441,7 +431,7 @@ export const RULEBOOK_PT = [
               "Nível 4",
               "$60",
               "4",
-              "$80",
+              "$100",
               "8",
               "$120"
             ]
@@ -487,7 +477,7 @@ export const RULEBOOK_PT = [
         "h": "Um Encerramento, uma empresa"
       },
       {
-        "p": "Uma Montadora de Nível 2 está em dois lotes alugados que valem $8 e $12. Ela alcança 6 ícones e a Manufatura vende a $5. Ela paga $10 à Saúde e $10 à Tecnologia, e $1 + $2 de aluguel: $23 ao todo. Ela recebe a faixa do meio, $30. Sobram $7, antes da parte dela no fundo da Manufatura."
+        "p": "Uma Montadora de Nível 2 está em dois lotes alugados que valem $8 e $12. Ela alcança 6 ícones e a Manufatura vende a $5. Ela paga $10 à Saúde e $10 à Tecnologia, e $1 + $2 de aluguel: $23 ao todo. Ela recebe a faixa do meio, $40. Sobram $17, antes da parte dela no fundo da Manufatura."
       },
       {
         "h": "Como ler a carta"
@@ -497,7 +487,7 @@ export const RULEBOOK_PT = [
           "Na mão: construa pelo custo mostrado, em tantos lotes quantos a carta disser. Cada lote já precisa ter dono - você ou qualquer outro. Vender é o que a própria carta rende.",
           "Construída: a carta mostra quanto custa expandir - o custo de construção de novo, mais um lote com dono ou mais um andar - e por quanto a empresa é vendida.",
           "Expandida: todo número é o da empresa expandida.",
-          "Um número cinza depois de uma barra é aquele mesmo número depois de expandir. Vender é uma venda planejada por Captar Recursos; Liquidar é a metade da venda forçada."
+          "Um número cinza depois de uma barra é aquele mesmo número depois de expandir. As três faixas de receita mostram só este nível; as do nível expandido estão no verso. Vender é uma venda planejada por Captar Recursos; Liquidar é a metade da venda forçada."
         ]
       },
       {

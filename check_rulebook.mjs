@@ -407,7 +407,7 @@ section("The trial rules chapter says what the engine plays");
       if (t.some((x) => money(r[1]) !== x.price[1])) bad.push(`${name} middle ${r[1]}`);
       if (money(r[2]) !== t[0].price[2] || money(r[3]) !== t[1].price[2] || money(r[4]) !== t[2].price[2] || money(r[4]) !== t[3].price[2]) bad.push(`${name} top ${r[2]}/${r[3]}/${r[4]}`);
     }
-    check("the middle tier needs base - $1, the top tier base + $2, + $1, then the base itself, for every industry",
+    check("the middle tier needs base - $1 (- $2 for the two that spread and are not Easy), the top tier base + $2, + $1, then the base itself, for every industry",
       bad.length === 0 && need.rows.reduce((k, r) => k + String(r[0]).split(",").length, 0) === E.INDUSTRIES.length, bad.join("; "));
   }
 
@@ -439,11 +439,11 @@ section("The trial rules chapter says what the engine plays");
   }
   const worked = prose.find((x) => /Auto Plant at Level 2 is a Hard card/.test(x));
   check("the worked example is in the book", !!worked);
-  check("and its four cases are what the engine pays: $30, $30, $50 and the Minimum $20",
-    !!worked && /\$30\b/.test(worked) && /\$50\b/.test(worked) && /Minimum, \$20/.test(worked)
-    && E.tierFor("MA", 2, 6, 5).pays === 30 && E.tierFor("MA", 2, 9, 5).pays === 30 && E.tierFor("MA", 2, 9, 6).pays === 50 && E.tierFor("MA", 2, 3, 9).pays === 20);
-  const closing = prose.find((x) => /It earns the middle tier, \$30\. That leaves \$7/.test(x));
-  check("the one-Closing example earns $30 and is left with $7", !!closing && E.tierFor("MA", 2, 6, 5).pays - 20 - 3 === 7);
+  check("and its four cases are what the engine pays: $40, $40, $50 and the Minimum $20",
+    !!worked && /\$40\b/.test(worked) && /\$50\b/.test(worked) && /Minimum, \$20/.test(worked)
+    && E.tierFor("MA", 2, 6, 5).pays === 40 && E.tierFor("MA", 2, 9, 5).pays === 40 && E.tierFor("MA", 2, 9, 6).pays === 50 && E.tierFor("MA", 2, 3, 9).pays === 20);
+  const closing = prose.find((x) => /It earns the middle tier, \$40\. That leaves \$17/.test(x));
+  check("the one-Closing example earns $40 and is left with $17", !!closing && E.tierFor("MA", 2, 6, 5).pays - 20 - 3 === 17);
   check("the variants table offers the way back to the printed rules",
     !!allBlocks.find((b) => b.table && b.table.rows.some((r) => r[0] === "Bills and revenue as printed in v23")));
 }
