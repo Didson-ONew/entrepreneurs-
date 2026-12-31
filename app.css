@@ -441,10 +441,12 @@ h1, h2, h3 { font-family: var(--font-head); letter-spacing: .02em; }
 .pu-sub { flex-basis: 100%; font-size: 8px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-4); }
 .pu-earn { margin-top: 4px; }
 .pu-tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 2px; }
-.pu-tier { display: flex; flex-direction: column; justify-content: space-between; min-height: 43px; padding: 2px 3px 1px; border: 1px solid var(--line-2); background: var(--well); }
+.pu-tier { display: flex; flex-direction: column; justify-content: space-between; min-height: 36px; padding: 3px 3px 1px; border: 1px solid var(--line-2); background: var(--well); }
 .pu-tier.on { border-color: var(--ink); background: var(--ind-tint); box-shadow: inset 0 0 0 1px var(--ink); }
 .pu-tier-h { display: flex; flex-direction: column; font-size: 7.6px; font-weight: 700; line-height: 1.15; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
-.pu-tier-h s { font-size: 1em; }
+.pu-tier-h.cond { font-size: 11.5px; line-height: 1; letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--ink); }
+.pu-next { display: flex; flex-wrap: wrap; column-gap: 5px; margin-top: 3px; font-size: 9px; line-height: 1.2; color: var(--ink-4); }
+.pu-next span { white-space: nowrap; }
 .pu-tier-v { font-weight: 700; font-size: 16px; line-height: 1.05; }
 .pu-live { margin-top: 2px; font-family: var(--font-body); font-size: 9px; color: var(--ind-ink); }
 .pu-band { border-top: 1px dashed var(--ink-4); color: var(--ink-4); }
@@ -468,7 +470,7 @@ h1, h2, h3 { font-family: var(--font-head); letter-spacing: .02em; }
 .pu-card-foot button.warn { color: var(--warn); }
 .pu-card.is-compact { width: 164px; }
 .pu-card.is-compact .pu-card-plate { height: 28px; }
-.pu-card.is-compact .pu-tier { min-height: 40px; }
+.pu-card.is-compact .pu-tier { min-height: 34px; }
 
 /* --- a district's demand, as the tile prints it --- */
 .pu-demand { display: flex; flex-direction: column; justify-content: center; gap: 1px; width: 100%; height: 100%; padding: 2px 2px 2px 2px; background: var(--panel); user-select: none; }

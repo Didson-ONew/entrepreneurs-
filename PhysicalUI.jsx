@@ -108,6 +108,10 @@ function LockGlyph() {
 
    A number after a slash, in grey, is the same number once upgraded, exactly as printed.
 
+   A tier's condition is written "3i+$5": at least 3 icons AND a market price of $5 or
+   more. The three boxes speak of this level only, as on the printed card, whose back has
+   the upgraded ones; a screen has no back, so they go in one quiet line underneath.
+
    PAY names what each supplier is handed. One supplier takes the card's whole bill, two
    take the same half ("Pay each"), and the three on a card that starts at Level 3 are
    written out one by one, because the first of them takes half and the others a quarter.
@@ -139,15 +143,11 @@ export function BlueprintCard({ face, color, mode = "hand", grow, live, flipped,
   const style = { "--ind": color, "--ind-tint": tintOf(color, 0.84), "--ind-ink": inkOf(color), width };
   const arrow = grow === "H" ? "↔" : "↕";
   const growWord = grow === "H" ? t("spreads") : t("stacks");
-  const tierHead = (i, table, next) => {
-    if (i === 0) return <span>{t("Minimum")}</span>;
-    return (
-      <>
-        <span><Twin now={table.icons[i]} next={next ? next.icons[i] : null} fmt={(v) => v + "+"} /> {t("icons")}</span>
-        {table.price && <span>&amp; {t("price")} <Twin now={table.price[i]} next={next && next.price ? next.price[i] : null} fmt={(v) => "$" + v + "+"} /></span>}
-      </>
-    );
-  };
+  const tierShort = (i, table) => table.icons[i] + "i" + (table.price ? "+$" + table.price[i] : "");
+  const tierLong = (i, table) => i === 0 ? t("Minimum")
+    : table.price ? t("At least {0} icons and a market price of ${1} or more", table.icons[i], table.price[i])
+    : t("At least {0} icons", table.icons[i]);
+  const tierPay = (i, table) => f.trial ? "$" + table.pays[i] : "×" + table.mult[i];
   const Tag = onClick ? "button" : "div";
   return (
     <Tag className={"pu-card" + (built ? " is-built" : "") + (disabled ? " is-off" : "") + (onClick ? " is-click" : "") + (compact ? " is-compact" : "")}
@@ -185,16 +185,17 @@ export function BlueprintCard({ face, color, mode = "hand", grow, live, flipped,
             <span className="pu-lab">{f.trial ? t("Earn the best match") : t("Earn: price ×")}</span>
             <div className="pu-tiers">
               {[0, 1, 2].map((i) => (
-                <div key={i} className={"pu-tier" + (live && live.tier === i ? " on" : "")}>
-                  <div className="pu-tier-h">{tierHead(i, f.earn, f.earnNext)}</div>
-                  <div className="pu-tier-v">
-                    {f.trial
-                      ? <Twin now={f.earn.pays[i]} next={f.earnNext ? f.earnNext.pays[i] : null} />
-                      : <Twin now={f.earn.mult[i]} next={f.earnNext ? f.earnNext.mult[i] : null} fmt={(v) => "×" + v} />}
-                  </div>
+                <div key={i} className={"pu-tier" + (live && live.tier === i ? " on" : "")} title={tierLong(i, f.earn)}>
+                  <div className={"pu-tier-h" + (i ? " cond" : "")}>{i ? tierShort(i, f.earn) : t("Min")}</div>
+                  <div className="pu-tier-v">{tierPay(i, f.earn)}</div>
                 </div>
               ))}
             </div>
+            {f.earnNext && (
+              <div className="pu-next">{t("Upgraded")}: {[0, 1, 2].map((i) => (
+                <span key={i} title={tierLong(i, f.earnNext)}>{i ? tierShort(i, f.earnNext) : t("Min")} <b>{tierPay(i, f.earnNext)}</b></span>
+              ))}</div>
+            )}
             {live && <div className="pu-live">{t("now: {0} icons at ${1}", live.icons, live.px)}</div>}
           </div>
         </div>

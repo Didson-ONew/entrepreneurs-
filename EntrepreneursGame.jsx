@@ -2121,8 +2121,12 @@ const BAND_LABEL = ["$", "$$", "$$$"];
 
                    Minimum        middle          top
      Easy        big loss      little loss    little profit     Hospitality, Utilities
-     Medium      little loss   breakeven      profit            Retail, Technology
-     Hard        breakeven     little profit  good profit       Manufacturing, Healthcare
+     Medium      little loss   little profit  profit            Retail, Technology
+     Hard        breakeven     profit         good profit       Manufacturing, Healthcare
+
+   The middle column was one step meaner for the Medium and Hard industries until 31
+   December 2026, when Didson asked for a friendlier economy outside the Easy ones, and
+   above all for the industries that spread.
 
    "Little" is $5 a level ($5, $10, $15, $20), a loss or profit twice that is "big" or
    plain "profit", and a good profit is three times. A big loss may be the whole bill: a
@@ -2132,7 +2136,8 @@ const BAND_LABEL = ["$", "$$", "$$$"];
    rows on the map - so the industries that are hardest to hold pay the kindest margins.
 
    The icons a tier asks for are the v23 band thresholds. Its price is base less $1 for
-   the middle tier, and for the top tier base plus $2 at Level 1, plus $1 at Level 2 and
+   the middle tier - less $2 for Manufacturing and Technology, which have to buy land
+   beside their own to grow - and for the top tier base plus $2 at Level 1, plus $1 at Level 2 and
    the base itself from Level 3. Upgrading reaches a column more of demand in every row in
    reach, and the bots showed icons were seldom what kept a company out of the top tier -
    the price was; so each upgrade makes the top tier's price $1 easier to meet.
@@ -2141,7 +2146,9 @@ const BAND_LABEL = ["$", "$$", "$$$"];
 const TIER_LABEL = ["Minimum", "Middle", "Top"];
 const ENTRY_GRADE = { HO: 0, UT: 0, RE: 1, TE: 1, MA: 2, HC: 2 };
 const ENTRY_GRADE_LABEL = ["Easy", "Medium", "Hard"];
-const TIER_MARGIN = [[-2, -1, 1], [-1, 0, 2], [0, 1, 3]];
+const TIER_MARGIN = [[-2, -1, 1], [-1, 1, 2], [0, 2, 3]];
+/* How far under the base price each industry's middle tier opens. */
+const MIDDLE_UNDER = { UT: 1, RE: 1, HO: 1, MA: 2, HC: 1, TE: 2 };
 const TIER_STEP = 5;
 const topPriceOver = (level) => 2 - Math.min(2, levelRow(level) - 1);
 function tierTable(ind, level) {
@@ -2152,7 +2159,7 @@ function tierTable(ind, level) {
   const a1 = Math.max(0, bill + m[0] * u);
   const a2 = Math.max(a1 + 5, bill + m[1] * u);
   const a3 = Math.max(a2 + 5, bill + m[2] * u);
-  return { icons: [0, r.a, r.b], price: [0, base - 1, base + topPriceOver(L)], pays: [a1, a2, a3] };
+  return { icons: [0, r.a, r.b], price: [0, base - MIDDLE_UNDER[ind], base + topPriceOver(L)], pays: [a1, a2, a3] };
 }
 /* The best tier fully met: enough icons AND a high enough price, or the Minimum. */
 function tierFor(ind, level, icons, px) {
@@ -2492,7 +2499,7 @@ function doDraw(state, p, industry, log) {
    server reads this file at boot, so if a deployment updates the client but not this
    file the two will disagree and the UI says so instead of silently playing by old
    rules. Change any rule, run the build, and this moves on its own. */
-const ENGINE_VERSION = "cd48c7f3";
+const ENGINE_VERSION = "0edf652f";
 /* Ground rent, per company LEVEL standing on a plot, paid to whoever owns it.
 
    It was $3 and is now $2. Rent and the supplier bill are charged separately, but the
@@ -6315,7 +6322,7 @@ const TUTORIAL = [
              "CLOSING \u2014 bills are paid, every company is paid its best tier, the pots are shared, a Logistic Hub is placed; years end with the land awards"] },
 
   { title: "Selling what you produce", target: "board", art: null,
-    body: "At the close of every quarter each company is paid in one go: count the demand icons of its industry it can reach, then read the three tiers on its card. The middle and top tiers each ask for enough icons AND a market price at or above the one printed. You collect the best tier you fully meet, and the Minimum otherwise. Nothing is multiplied and nothing is delivered.",
+    body: "At the close of every quarter each company is paid in one go: count the demand icons of its industry it can reach, then read the three tiers on its card. The middle and top tiers each ask for enough icons AND a market price at or above the one printed. A card writes it short: 3i+$5 means at least 3 icons and a market price of $5 or more. You collect the best tier you fully meet, and the Minimum otherwise. Nothing is multiplied and nothing is delivered.",
     points: ["A company reaches its own district, plus whatever its ability grants",
              "Logistic Hubs link districts \u2014 but Utilities and Retail can never use them",
              "More icons and a better price lift the tier: where you stand, how big you are and how crowded your industry is decide what you are paid"] },
