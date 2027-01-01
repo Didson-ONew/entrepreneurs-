@@ -991,6 +991,7 @@ export default {
   "Earn: price ×": "收入：价格 ×",
   "Minimum": "保底",
   "Min": "保底",
+  "grey = upgraded": "灰色 = 升级后",
   "At least {0} icons and a market price of ${1} or more": "至少 {0} 个图标，且市场价不低于 ${1}",
   "At least {0} icons": "至少 {0} 个图标",
   "icons": "图标",

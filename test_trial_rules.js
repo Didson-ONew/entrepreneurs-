@@ -151,25 +151,25 @@ section("The bill lands in the suppliers' pots, whole");
 section("Earn: the tiers printed on the cards - a margin over the bill, by how hard the industry is to enter");
 {
   /* Written out, because this table IS the rule (Didson, 25 November 2026; the
-     middle tier of the Medium and Hard industries one step kinder since 31 December): what each
+     tiers of Retail, Technology and Manufacturing one step kinder since 31 December): what each
      tier leaves after the supplier bill, by grade, in "little" units of $5 a level. */
   const GRADE = { HO: "Easy", UT: "Easy", RE: "Medium", TE: "Medium", MA: "Hard", HC: "Hard" };
-  const MARGIN = { Easy: [-2, -1, 1], Medium: [-1, 1, 2], Hard: [0, 2, 3] };
+  const MARGIN = { HO: [-2, -1, 1], UT: [-2, -1, 1], RE: [0, 1, 3], TE: [0, 1, 3], HC: [0, 1, 3], MA: [1, 2, 4] };
   check("Easy: Hospitality, Utilities. Medium: Retail, Technology. Hard: Manufacturing, Healthcare",
     E.INDUSTRIES.every((i) => E.ENTRY_GRADE_LABEL[E.ENTRY_GRADE[i]] === GRADE[i]));
   const wrong = [];
   for (const ind of E.INDUSTRIES) for (let l = 1; l <= 4; l++) {
     const t = E.tierTable(ind, l), bill = E.supplierBill(ind, l), u = 5 * l;
     const want = [];
-    MARGIN[GRADE[ind]].forEach((m, k) => { want.push(Math.max(k ? want[k - 1] + 5 : 0, bill + m * u)); });
+    MARGIN[ind].forEach((m, k) => { want.push(Math.max(k ? want[k - 1] + 5 : 0, bill + m * u)); });
     if (!same(t.pays, want)) wrong.push(`${ind} L${l} ${t.pays.join("/")} not ${want.join("/")}`);
   }
   check("every tier of every card is its bill plus its margin, never under $0, each $5 over the one below", wrong.length === 0, wrong.slice(0, 3).join("; "));
   const pins = [
-    ["MA", 2, { icons: [0, 5, 8], price: [0, 3, 6], pays: [20, 40, 50] }, "Auto Plant (Hard, bill $20): breakeven, +$20, +$30"],
-    ["HC", 1, { icons: [0, 2, 3], price: [0, 5, 8], pays: [15, 25, 30] }, "Urgent Care Clinic (Hard, bill $15): $15 / $25 / $30"],
-    ["RE", 3, { icons: [0, 7, 12], price: [0, 3, 4], pays: [45, 75, 90] }, "a Retail Level 3 (Medium, bill $60): -$15, +$15, +$30"],
-    ["TE", 2, { icons: [0, 2, 4], price: [0, 4, 7], pays: [10, 30, 40] }, "App Startup, upgraded (Medium, bill $20): $10 / $30 / $40"],
+    ["MA", 2, { icons: [0, 5, 8], price: [0, 3, 5], pays: [30, 40, 60] }, "Auto Plant (Hard, bill $20): +$10, +$20, +$40"],
+    ["HC", 1, { icons: [0, 2, 3], price: [0, 5, 8], pays: [15, 20, 30] }, "Urgent Care Clinic (Hard, bill $15): $15 / $20 / $30"],
+    ["RE", 3, { icons: [0, 7, 12], price: [0, 3, 4], pays: [60, 75, 105] }, "a Retail Level 3 (Medium, bill $60): breakeven, +$15, +$45"],
+    ["TE", 2, { icons: [0, 2, 4], price: [0, 4, 6], pays: [20, 30, 50] }, "App Startup, upgraded (Medium, bill $20): $20 / $30 / $50"],
     ["HO", 1, { icons: [0, 1, 2], price: [0, 4, 7], pays: [0, 5, 10] }, "a Hospitality Level 1 (Easy, bill $5): $0 / $5 / $10"],
     ["UT", 4, { icons: [0, 14, 24], price: [0, 3, 4], pays: [0, 20, 60] }, "a Utilities Level 4 (Easy, bill $40): $0 / $20 / $60"],
   ];
@@ -179,8 +179,8 @@ section("Earn: the tiers printed on the cards - a margin over the bill, by how h
   }
   const need = {};
   E.INDUSTRIES.forEach((i) => { need[i] = [1, 2, 3, 4].map((l) => { const t = E.tierTable(i, l); return t.price[2] - E.BASE_PRICE[i]; }).join(","); });
-  check("the top tier needs base + $2 at Level 1, + $1 at Level 2, the base itself from Level 3",
-    E.INDUSTRIES.every((i) => need[i] === "2,1,0,0"), JSON.stringify(need));
+  check("the top tier needs base + $2 at Level 1, + $1 at Level 2, the base itself from Level 3, and $1 less for Manufacturing and Technology",
+    E.INDUSTRIES.every((i) => need[i] === (i === "MA" || i === "TE" ? "1,0,-1,-1" : "2,1,0,0")), JSON.stringify(need));
   check("the middle tier needs base - $1 at every level, and - $2 for Manufacturing and Technology",
     E.INDUSTRIES.every((i) => [1, 2, 3, 4].every((l) => E.tierTable(i, l).price[1] === E.BASE_PRICE[i] - (i === "MA" || i === "TE" ? 2 : 1))));
   let rising = true, fives = true, nested = true, zeros = [];
@@ -195,20 +195,20 @@ section("Earn: the tiers printed on the cards - a margin over the bill, by how h
   check("every payout is a multiple of $5, and none is below $0", fives);
   check("only the Easy industries' Minimum pays $0 - the whole bill wasted", zeros.length > 0 && zeros.every((z) => /^(HO|UT)/.test(z)), zeros.join(" "));
   check("the top tier always asks for more than the middle", nested);
-  check("no Minimum ever leaves a profit, and every top tier does",
-    E.INDUSTRIES.every((i) => [1, 2, 3, 4].every((l) => { const t = E.tierTable(i, l), b = E.supplierBill(i, l); return t.pays[0] <= b && t.pays[2] > b; })));
+  check("only Manufacturing's Minimum leaves a profit, and every top tier does",
+    E.INDUSTRIES.every((i) => [1, 2, 3, 4].every((l) => { const t = E.tierTable(i, l), b = E.supplierBill(i, l); return (i === "MA" ? t.pays[0] > b : t.pays[0] <= b) && t.pays[2] > b; })));
 }
 
 section("Earn: the best tier fully met, and the Minimum otherwise");
 {
   const pay = (icons, px) => E.tierFor("MA", 2, icons, px).pays;
   check("6 icons at $5 collects the middle tier, $40", pay(6, 5) === 40, `$${pay(6, 5)}`);
-  check("9 icons at $5 still collects $40 - the top tier needs $6", pay(9, 5) === 40, `$${pay(9, 5)}`);
-  check("9 icons at $6 collects the top tier, $50", pay(9, 6) === 50, `$${pay(9, 6)}`);
-  check("3 icons at $9 collects the Minimum, $20 - a high price is not enough alone", pay(3, 9) === 20, `$${pay(3, 9)}`);
-  check("no icons at all still collects the Minimum", pay(0, 2) === 20, `$${pay(0, 2)}`);
-  check("exactly on both thresholds counts", pay(5, 3) === 40 && pay(8, 6) === 50);
-  check("a dollar short on price drops a tier", pay(5, 2) === 20 && pay(8, 5) === 40);
+  check("9 icons at $4 still collects $40 - the top tier needs $5", pay(9, 4) === 40, `$${pay(9, 4)}`);
+  check("9 icons at $5 collects the top tier, $60", pay(9, 5) === 60, `$${pay(9, 5)}`);
+  check("3 icons at $9 collects the Minimum, $30 - a high price is not enough alone", pay(3, 9) === 30, `$${pay(3, 9)}`);
+  check("no icons at all still collects the Minimum", pay(0, 2) === 30, `$${pay(0, 2)}`);
+  check("exactly on both thresholds counts", pay(5, 3) === 40 && pay(8, 5) === 60);
+  check("a dollar short on price drops a tier", pay(5, 2) === 30 && pay(8, 4) === 40);
 }
 
 section("Earn: a company is paid what its card says, in one go");

@@ -109,8 +109,8 @@ function LockGlyph() {
    A number after a slash, in grey, is the same number once upgraded, exactly as printed.
 
    A tier's condition is written "3i+$5": at least 3 icons AND a market price of $5 or
-   more. The three boxes speak of this level only, as on the printed card, whose back has
-   the upgraded ones; a screen has no back, so they go in one quiet line underneath.
+   more. Each box also carries, in grey on its last line, the same tier once upgraded, as on
+   the printed card: an upgrade is weighed without flipping anything.
 
    PAY names what each supplier is handed. One supplier takes the card's whole bill, two
    take the same half ("Pay each"), and the three on a card that starts at Level 3 are
@@ -182,20 +182,16 @@ export function BlueprintCard({ face, color, mode = "hand", grow, live, flipped,
             <span className="pu-sub">{f.rentFlat ? t("+ ${0} rent a floor", f.rentFlat) : t("+ rent if any")}</span>
           </div>
           <div className="pu-earn">
-            <span className="pu-lab">{f.trial ? t("Earn the best match") : t("Earn: price ×")}</span>
+            <span className="pu-lab">{f.trial ? t("Earn the best match") : t("Earn: price ×")}{f.earnNext && <i className="pu-grey">{t("grey = upgraded")}</i>}</span>
             <div className="pu-tiers">
               {[0, 1, 2].map((i) => (
                 <div key={i} className={"pu-tier" + (live && live.tier === i ? " on" : "")} title={tierLong(i, f.earn)}>
                   <div className={"pu-tier-h" + (i ? " cond" : "")}>{i ? tierShort(i, f.earn) : t("Min")}</div>
                   <div className="pu-tier-v">{tierPay(i, f.earn)}</div>
+                  {f.earnNext && <div className="pu-tier-n" title={t("Upgraded") + ": " + tierLong(i, f.earnNext)}>{i > 0 && <span>{tierShort(i, f.earnNext)}</span>} <b>{tierPay(i, f.earnNext)}</b></div>}
                 </div>
               ))}
             </div>
-            {f.earnNext && (
-              <div className="pu-next">{t("Upgraded")}: {[0, 1, 2].map((i) => (
-                <span key={i} title={tierLong(i, f.earnNext)}>{i ? tierShort(i, f.earnNext) : t("Min")} <b>{tierPay(i, f.earnNext)}</b></span>
-              ))}</div>
-            )}
             {live && <div className="pu-live">{t("now: {0} icons at ${1}", live.icons, live.px)}</div>}
           </div>
         </div>

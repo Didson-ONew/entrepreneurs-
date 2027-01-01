@@ -380,7 +380,7 @@ section("The trial rules chapter says what the engine plays");
   const grade = tableByHead(/Grade \| Industries \| Minimum \| Middle tier \| Top tier/);
   check("the chapter has the table of grades", !!grade);
   if (grade) {
-    const UNITS = { "big loss": -2, "little loss": -1, "breakeven": 0, "little profit": 1, "profit": 2, "good profit": 3 };
+    const UNITS = { "big loss": -2, "little loss": -1, "breakeven": 0, "little profit": 1, "profit": 2, "good profit": 3, "great profit": 4 };
     const bad = [], seen = [];
     grade.rows.forEach((r) => String(r[1]).split(",").map((x) => x.trim()).forEach((name) => {
       const code = codeOf(name); seen.push(code);
@@ -407,7 +407,7 @@ section("The trial rules chapter says what the engine plays");
       if (t.some((x) => money(r[1]) !== x.price[1])) bad.push(`${name} middle ${r[1]}`);
       if (money(r[2]) !== t[0].price[2] || money(r[3]) !== t[1].price[2] || money(r[4]) !== t[2].price[2] || money(r[4]) !== t[3].price[2]) bad.push(`${name} top ${r[2]}/${r[3]}/${r[4]}`);
     }
-    check("the middle tier needs base - $1 (- $2 for the two that spread and are not Easy), the top tier base + $2, + $1, then the base itself, for every industry",
+    check("the middle tier needs base - $1, the top tier base + $2, + $1, then the base itself, and $1 less for the two that spread and are not Easy",
       bad.length === 0 && need.rows.reduce((k, r) => k + String(r[0]).split(",").length, 0) === E.INDUSTRIES.length, bad.join("; "));
   }
 
@@ -439,9 +439,9 @@ section("The trial rules chapter says what the engine plays");
   }
   const worked = prose.find((x) => /Auto Plant at Level 2 is a Hard card/.test(x));
   check("the worked example is in the book", !!worked);
-  check("and its four cases are what the engine pays: $40, $40, $50 and the Minimum $20",
-    !!worked && /\$40\b/.test(worked) && /\$50\b/.test(worked) && /Minimum, \$20/.test(worked)
-    && E.tierFor("MA", 2, 6, 5).pays === 40 && E.tierFor("MA", 2, 9, 5).pays === 40 && E.tierFor("MA", 2, 9, 6).pays === 50 && E.tierFor("MA", 2, 3, 9).pays === 20);
+  check("and its four cases are what the engine pays: $40, $40, $60 and the Minimum $30",
+    !!worked && /\$40\b/.test(worked) && /\$60\b/.test(worked) && /Minimum, \$30/.test(worked)
+    && E.tierFor("MA", 2, 6, 5).pays === 40 && E.tierFor("MA", 2, 9, 4).pays === 40 && E.tierFor("MA", 2, 9, 5).pays === 60 && E.tierFor("MA", 2, 3, 9).pays === 30);
   const closing = prose.find((x) => /It earns the middle tier, \$40\. That leaves \$17/.test(x));
   check("the one-Closing example earns $40 and is left with $17", !!closing && E.tierFor("MA", 2, 6, 5).pays - 20 - 3 === 17);
   check("the variants table offers the way back to the printed rules",

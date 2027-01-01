@@ -2121,24 +2121,25 @@ const BAND_LABEL = ["$", "$$", "$$$"];
 
                    Minimum        middle          top
      Easy        big loss      little loss    little profit     Hospitality, Utilities
-     Medium      little loss   little profit  profit            Retail, Technology
-     Hard        breakeven     profit         good profit       Manufacturing, Healthcare
+     Medium      breakeven     little profit  good profit       Retail, Technology
+     Hard        breakeven     little profit  good profit       Healthcare
+     Hard        little profit profit         great profit      Manufacturing
 
-   The middle column was one step meaner for the Medium and Hard industries until 31
-   December 2026, when Didson asked for a friendlier economy outside the Easy ones, and
-   above all for the industries that spread.
+   Didson raised Retail, Technology and Manufacturing one step in every tier on 31 December
+   2026, for a friendlier economy outside the Easy industries; Healthcare, already the
+   richest, kept its figures of 25 November. So Manufacturing's Minimum clears its bill.
 
    "Little" is $5 a level ($5, $10, $15, $20), a loss or profit twice that is "big" or
-   plain "profit", and a good profit is three times. A big loss may be the whole bill: a
+   plain "profit", a good profit is three times and a great one four. A big loss may be the whole bill: a
    tier then pays $0, and the company has wasted its OPEX for the quarter. Pot shares are
    on top of all this and are not counted. The grade is how hard the industry is to enter
    and grow - spreading rather than stacking, dear to build, a High or Mid OPEX, few demand
    rows on the map - so the industries that are hardest to hold pay the kindest margins.
 
    The icons a tier asks for are the v23 band thresholds. Its price is base less $1 for
-   the middle tier - less $2 for Manufacturing and Technology, which have to buy land
-   beside their own to grow - and for the top tier base plus $2 at Level 1, plus $1 at Level 2 and
-   the base itself from Level 3. Upgrading reaches a column more of demand in every row in
+   the middle tier, and for the top tier base plus $2 at Level 1, plus $1 at Level 2 and
+   the base itself from Level 3. Manufacturing and Technology, which have to buy land beside
+   their own to grow, are asked $1 less than that for both. Upgrading reaches a column more of demand in every row in
    reach, and the bots showed icons were seldom what kept a company out of the top tier -
    the price was; so each upgrade makes the top tier's price $1 easier to meet.
 
@@ -2146,20 +2147,20 @@ const BAND_LABEL = ["$", "$$", "$$$"];
 const TIER_LABEL = ["Minimum", "Middle", "Top"];
 const ENTRY_GRADE = { HO: 0, UT: 0, RE: 1, TE: 1, MA: 2, HC: 2 };
 const ENTRY_GRADE_LABEL = ["Easy", "Medium", "Hard"];
-const TIER_MARGIN = [[-2, -1, 1], [-1, 1, 2], [0, 2, 3]];
-/* How far under the base price each industry's middle tier opens. */
-const MIDDLE_UNDER = { UT: 1, RE: 1, HO: 1, MA: 2, HC: 1, TE: 2 };
+const TIER_MARGIN = { HO: [-2, -1, 1], UT: [-2, -1, 1], RE: [0, 1, 3], TE: [0, 1, 3], HC: [0, 1, 3], MA: [1, 2, 4] };
+/* What the industries that spread, and are not Easy, are let off both tiers' prices. */
+const SPREAD_EASE = { MA: 1, TE: 1 };
 const TIER_STEP = 5;
 const topPriceOver = (level) => 2 - Math.min(2, levelRow(level) - 1);
 function tierTable(ind, level) {
   const r = (BAND_TABLE[ind] || {})[levelRow(level)];
   if (!r || !(ind in ENTRY_GRADE)) return null;
   const L = levelRow(level), base = BASE_PRICE[ind], bill = supplierBill(ind, L), u = TIER_STEP * L;
-  const m = TIER_MARGIN[ENTRY_GRADE[ind]];
+  const m = TIER_MARGIN[ind], ease = SPREAD_EASE[ind] || 0;
   const a1 = Math.max(0, bill + m[0] * u);
   const a2 = Math.max(a1 + 5, bill + m[1] * u);
   const a3 = Math.max(a2 + 5, bill + m[2] * u);
-  return { icons: [0, r.a, r.b], price: [0, base - MIDDLE_UNDER[ind], base + topPriceOver(L)], pays: [a1, a2, a3] };
+  return { icons: [0, r.a, r.b], price: [0, base - 1 - ease, base + topPriceOver(L) - ease], pays: [a1, a2, a3] };
 }
 /* The best tier fully met: enough icons AND a high enough price, or the Minimum. */
 function tierFor(ind, level, icons, px) {
@@ -2499,7 +2500,7 @@ function doDraw(state, p, industry, log) {
    server reads this file at boot, so if a deployment updates the client but not this
    file the two will disagree and the UI says so instead of silently playing by old
    rules. Change any rule, run the build, and this moves on its own. */
-const ENGINE_VERSION = "0edf652f";
+const ENGINE_VERSION = "7e7d24d5";
 /* Ground rent, per company LEVEL standing on a plot, paid to whoever owns it.
 
    It was $3 and is now $2. Rent and the supplier bill are charged separately, but the
