@@ -989,6 +989,7 @@ export default {
   "Earn: price ×": "Receba: preço ×",
   "Minimum": "Mínimo",
   "Min": "Mín.",
+  "grey = upgraded": "cinza = expandida",
   "At least {0} icons and a market price of ${1} or more": "Pelo menos {0} ícones e preço de mercado de ${1} ou mais",
   "At least {0} icons": "Pelo menos {0} ícones",
   "icons": "ícones",
