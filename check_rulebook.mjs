@@ -29,7 +29,7 @@ runInContext(
              DISCS_PER_PLAYER, MEGACORPS_TO_END, COMPANY_SLOTS, MEGACORP_TIER,
              MEGACORP_TITHE_EP, INDUSTRIES, BP_DATA, STARTING, MEGACORP_TILES, SCALING,
              PERSONAS, IND_NAME: typeof IND_NAME !== "undefined" ? IND_NAME : null,
-             makePriceMatrix, price, supplierBill, supplierShares, OPEX_TIER, OPEX_TIER_LABEL, ENTRY_GRADE, ENTRY_GRADE_LABEL, tierTable, tierFor,
+             makePriceMatrix, price, supplierBill, supplierShares, OPEX_TIER, OPEX_TIER_LABEL, SCALING, tierTable, tierFor,
              TRIAL_RENT_STEP, RENT_PER_LEVEL };`, box);
 const E = box.E;
 
@@ -377,25 +377,27 @@ section("The trial rules chapter says what the engine plays");
       && E.supplierShares(c, 2).join() === "10,10" && E.supplierShares(c, 3).join() === "20,20");
   }
 
-  const grade = tableByHead(/Grade \| Industries \| Minimum \| Middle tier \| Top tier/);
-  check("the chapter has the table of grades", !!grade);
-  if (grade) {
-    const UNITS = { "big loss": -2, "little loss": -1, "breakeven": 0, "little profit": 1, "profit": 2, "good profit": 3, "great profit": 4 };
+  const share = tableByHead(/Industries \| Minimum, Level 1 \| Minimum, Level 2/);
+  check("the chapter has the table of shares", !!share);
+  if (share) {
+    const pct = (x) => x === "breakeven" ? 0 : Number(String(x).replace("%", "")) / 100;
     const bad = [], seen = [];
-    grade.rows.forEach((r) => String(r[1]).split(",").map((x) => x.trim()).forEach((name) => {
-      const code = codeOf(name); seen.push(code);
-      if (E.ENTRY_GRADE_LABEL[E.ENTRY_GRADE[code]] !== r[0]) bad.push(`${name} is not ${r[0]}`);
-      for (let l = 1; l <= 4; l++) {
-        const t = E.tierTable(code, l), bill = E.supplierBill(code, l), u = 5 * l;
-        [2, 3, 4].forEach((c, k) => {
-          const want = Math.max(k ? 0 : 0, bill + UNITS[r[c]] * u);
-          /* a tier is never under $0 and always $5 over the one below, which can only make it kinder */
-          if (t.pays[k] < want || (t.pays[k] > want && !(want <= 0 || (k && t.pays[k] === t.pays[k - 1] + 5)))) bad.push(`${name} L${l} ${r[c]}: $${t.pays[k]}`);
-        });
-      }
-    }));
-    check("every industry's tiers are its bill plus the margin its grade names", bad.length === 0, bad.slice(0, 3).join("; "));
-    check("all six industries are graded, once", seen.slice().sort().join() === E.INDUSTRIES.slice().sort().join(), seen.join(" "));
+    share.rows.forEach((r) => {
+      const [kind, names] = String(r[0]).split(": ");
+      names.split(",").map((x) => x.trim()).forEach((name) => {
+        const code = codeOf(name); seen.push(code);
+        if ((E.SCALING[code] === "V") !== (kind === "Vertical")) bad.push(`${name} is not ${kind}`);
+        for (let l = 1; l <= 4; l++) {
+          const t = E.tierTable(code, l), bill = E.supplierBill(code, l);
+          [r[l], r[5], r[6]].forEach((c, k) => {
+            /* to the nearest $5, or the nearest dollar on a $5 bill */
+            if (Math.abs(t.pays[k] - bill * (1 + pct(c))) > (bill === 5 ? 0.5 : 2.5)) bad.push(`${name} L${l} ${c}: $${t.pays[k]}`);
+          });
+        }
+      });
+    });
+    check("every industry's tiers are the shares of its bill the table names", bad.length === 0, bad.slice(0, 3).join("; "));
+    check("all six industries are in it, once", seen.slice().sort().join() === E.INDUSTRIES.slice().sort().join(), seen.join(" "));
   }
 
   const need = tableByHead(/Industry \| Middle tier, any level \| Top tier at Level 1/);
@@ -407,7 +409,7 @@ section("The trial rules chapter says what the engine plays");
       if (t.some((x) => money(r[1]) !== x.price[1])) bad.push(`${name} middle ${r[1]}`);
       if (money(r[2]) !== t[0].price[2] || money(r[3]) !== t[1].price[2] || money(r[4]) !== t[2].price[2] || money(r[4]) !== t[3].price[2]) bad.push(`${name} top ${r[2]}/${r[3]}/${r[4]}`);
     }
-    check("the middle tier needs base - $1, the top tier base + $2, + $1, then the base itself, and $1 less for the two that spread and are not Easy",
+    check("the middle tier needs base - $1, the top tier base + $2, + $1, then the base itself, and $1 less for Manufacturing and Technology",
       bad.length === 0 && need.rows.reduce((k, r) => k + String(r[0]).split(",").length, 0) === E.INDUSTRIES.length, bad.join("; "));
   }
 
@@ -437,13 +439,13 @@ section("The trial rules chapter says what the engine plays");
     }
     check("a floor pays $1 for every full $5 the plot is worth, and never less than $1", bad.length === 0, bad.slice(0, 3).join("; "));
   }
-  const worked = prose.find((x) => /Auto Plant at Level 2 is a Hard card/.test(x));
+  const worked = prose.find((x) => /Auto Plant at Level 2 is a horizontal card/.test(x));
   check("the worked example is in the book", !!worked);
-  check("and its four cases are what the engine pays: $40, $40, $60 and the Minimum $30",
-    !!worked && /\$40\b/.test(worked) && /\$60\b/.test(worked) && /Minimum, \$30/.test(worked)
-    && E.tierFor("MA", 2, 6, 5).pays === 40 && E.tierFor("MA", 2, 9, 4).pays === 40 && E.tierFor("MA", 2, 9, 5).pays === 60 && E.tierFor("MA", 2, 3, 9).pays === 30);
-  const closing = prose.find((x) => /It earns the middle tier, \$40\. That leaves \$17/.test(x));
-  check("the one-Closing example earns $40 and is left with $17", !!closing && E.tierFor("MA", 2, 6, 5).pays - 20 - 3 === 17);
+  check("and its four cases are what the engine pays: $30, $30, $40 and the Minimum $20",
+    !!worked && /\$30\b/.test(worked) && /\$40\b/.test(worked) && /Minimum, \$20/.test(worked)
+    && E.tierFor("MA", 2, 6, 5).pays === 30 && E.tierFor("MA", 2, 9, 4).pays === 30 && E.tierFor("MA", 2, 9, 5).pays === 40 && E.tierFor("MA", 2, 3, 9).pays === 20);
+  const closing = prose.find((x) => /It earns the middle tier, \$30\. That leaves \$7/.test(x));
+  check("the one-Closing example earns $30 and is left with $7", !!closing && E.tierFor("MA", 2, 6, 5).pays - 20 - 3 === 7);
   check("the variants table offers the way back to the printed rules",
     !!allBlocks.find((b) => b.table && b.table.rows.some((r) => r[0] === "Bills and revenue as printed in v23")));
 }
