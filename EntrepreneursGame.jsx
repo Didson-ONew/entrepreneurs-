@@ -2116,25 +2116,20 @@ const BAND_TABLE = {
   TE: { 1: { a: 1, b: 2, m: [1, 2, 2] }, 2: { a: 2, b: 4, m: [1, 4, 4] }, 3: { a: 3, b: 6, m: [1, 6, 8] }, 4: { a: 4, b: 8, m: [2, 9, 16] } },
 };
 const BAND_LABEL = ["$", "$$", "$$$"];
-/* THE TIERS, as the trial cards print them - Didson's frame of 25 November 2026. Each
-   tier is a margin over the card's own supplier bill, never an amount of its own:
+/* THE TIERS, as the trial cards print them - Didson's frame of 1 January 2027. Every tier
+   is a share of the card's own supplier bill, its OPEX, and the same shares hold for every
+   industry. Only the Minimum tells them apart, and it does so by how they grow:
 
-                   Minimum        middle          top
-     Easy        big loss      little loss    little profit     Hospitality, Utilities
-     Medium      breakeven     little profit  good profit       Retail, Technology
-     Hard        breakeven     little profit  good profit       Healthcare
-     Hard        little profit profit         great profit      Manufacturing
+                                  Minimum at L1 / L2 / L3 / L4       middle    top
+     Vertical    (RE, HO, HC)     -25% / -50% / -75% / -100%         +50%      +100%
+     Horizontal  (UT, MA, TE)     breaks even at every level         +50%      +100%
 
-   Didson raised Retail, Technology and Manufacturing one step in every tier on 31 December
-   2026, for a friendlier economy outside the Easy industries; Healthcare, already the
-   richest, kept its figures of 25 November. So Manufacturing's Minimum clears its bill.
+   So a taller tower has more to lose in a bad quarter, and a chain of plots always covers
+   its bill. An industry that earns too much or too little is to be put right in its
+   ability, never by a percentage of its own.
 
-   "Little" is $5 a level ($5, $10, $15, $20), a loss or profit twice that is "big" or
-   plain "profit", a good profit is three times and a great one four. A big loss may be the whole bill: a
-   tier then pays $0, and the company has wasted its OPEX for the quarter. Pot shares are
-   on top of all this and are not counted. The grade is how hard the industry is to enter
-   and grow - spreading rather than stacking, dear to build, a High or Mid OPEX, few demand
-   rows on the map - so the industries that are hardest to hold pay the kindest margins.
+   Amounts are to the nearest $5, a tie going down; a $5 bill is counted to the dollar, as
+   $5 steps would leave it no middle tier. Pot shares are on top of this and not counted.
 
    The icons a tier asks for are the v23 band thresholds. Its price is base less $1 for
    the middle tier, and for the top tier base plus $2 at Level 1, plus $1 at Level 2 and
@@ -2145,22 +2140,19 @@ const BAND_LABEL = ["$", "$$", "$$$"];
 
    test_trial_rules.js pins this table cell by cell, and check_rulebook pins the book's. */
 const TIER_LABEL = ["Minimum", "Middle", "Top"];
-const ENTRY_GRADE = { HO: 0, UT: 0, RE: 1, TE: 1, MA: 2, HC: 2 };
-const ENTRY_GRADE_LABEL = ["Easy", "Medium", "Hard"];
-const TIER_MARGIN = { HO: [-2, -1, 1], UT: [-2, -1, 1], RE: [0, 1, 3], TE: [0, 1, 3], HC: [0, 1, 3], MA: [1, 2, 4] };
-/* What the industries that spread, and are not Easy, are let off both tiers' prices. */
+const TIER_LOSS = [0.25, 0.5, 0.75, 1];      // the vertical Minimum, by level
+const TIER_GAIN = [0.5, 1];                  // the middle and the top tier
+/* What the industries that spread, on a Mid OPEX, are let off both tiers' prices. */
 const SPREAD_EASE = { MA: 1, TE: 1 };
-const TIER_STEP = 5;
+const tierAmount = (x, bill) => bill === 5 ? Math.round(x) : Math.ceil(x / 5 - 0.5) * 5;
 const topPriceOver = (level) => 2 - Math.min(2, levelRow(level) - 1);
 function tierTable(ind, level) {
   const r = (BAND_TABLE[ind] || {})[levelRow(level)];
-  if (!r || !(ind in ENTRY_GRADE)) return null;
-  const L = levelRow(level), base = BASE_PRICE[ind], bill = supplierBill(ind, L), u = TIER_STEP * L;
-  const m = TIER_MARGIN[ind], ease = SPREAD_EASE[ind] || 0;
-  const a1 = Math.max(0, bill + m[0] * u);
-  const a2 = Math.max(a1 + 5, bill + m[1] * u);
-  const a3 = Math.max(a2 + 5, bill + m[2] * u);
-  return { icons: [0, r.a, r.b], price: [0, base - 1 - ease, base + topPriceOver(L) - ease], pays: [a1, a2, a3] };
+  if (!r || !(ind in BASE_PRICE)) return null;
+  const L = levelRow(level), base = BASE_PRICE[ind], bill = supplierBill(ind, L);
+  const ease = SPREAD_EASE[ind] || 0, loss = SCALING[ind] === "V" ? TIER_LOSS[L - 1] : 0;
+  const pays = [1 - loss, 1 + TIER_GAIN[0], 1 + TIER_GAIN[1]].map((k) => tierAmount(bill * k, bill));
+  return { icons: [0, r.a, r.b], price: [0, base - 1 - ease, base + topPriceOver(L) - ease], pays };
 }
 /* The best tier fully met: enough icons AND a high enough price, or the Minimum. */
 function tierFor(ind, level, icons, px) {
@@ -2500,7 +2492,7 @@ function doDraw(state, p, industry, log) {
    server reads this file at boot, so if a deployment updates the client but not this
    file the two will disagree and the UI says so instead of silently playing by old
    rules. Change any rule, run the build, and this moves on its own. */
-const ENGINE_VERSION = "7e7d24d5";
+const ENGINE_VERSION = "bbeb08b7";
 /* Ground rent, per company LEVEL standing on a plot, paid to whoever owns it.
 
    It was $3 and is now $2. Rent and the supplier bill are charged separately, but the

@@ -28,7 +28,7 @@ function loadEngine() {
       plotRentRate, tierTable, tierFor, bizPotBill, potShares, bizGroundRent, quarterBill, trialOn, cardPotBill,
       latticeKeyForCell, advanceDraft, startPlanning, advancePlanning, epTotal, placeBranches, VARIANTS,
       normaliseVariants, INDUSTRIES, RENT_PER_LEVEL, price, hqRentDue, OPEX_TIER, OPEX_TIER_LABEL, supplierBill,
-      supplierShares, upgradeAddedBill, ENTRY_GRADE, ENTRY_GRADE_LABEL };
+      supplierShares, upgradeAddedBill };
   `, sandbox);
   return box.exports;
 }
@@ -148,30 +148,28 @@ section("The bill lands in the suppliers' pots, whole");
 }
 
 /* ============================================================ rule 2: earn */
-section("Earn: the tiers printed on the cards - a margin over the bill, by how hard the industry is to enter");
+section("Earn: the tiers printed on the cards - a share of the bill, by how the industry grows");
 {
-  /* Written out, because this table IS the rule (Didson, 25 November 2026; the
-     tiers of Retail, Technology and Manufacturing one step kinder since 31 December): what each
-     tier leaves after the supplier bill, by grade, in "little" units of $5 a level. */
-  const GRADE = { HO: "Easy", UT: "Easy", RE: "Medium", TE: "Medium", MA: "Hard", HC: "Hard" };
-  const MARGIN = { HO: [-2, -1, 1], UT: [-2, -1, 1], RE: [0, 1, 3], TE: [0, 1, 3], HC: [0, 1, 3], MA: [1, 2, 4] };
-  check("Easy: Hospitality, Utilities. Medium: Retail, Technology. Hard: Manufacturing, Healthcare",
-    E.INDUSTRIES.every((i) => E.ENTRY_GRADE_LABEL[E.ENTRY_GRADE[i]] === GRADE[i]));
+  /* Written out, because this table IS the rule (Didson, 1 January 2027): pays by level. */
+  const PAYS = {
+    low:  { V: [[4, 8, 10], [5, 15, 20], [5, 30, 40], [0, 60, 80]], H: [[5, 8, 10], [10, 15, 20], [20, 30, 40], [40, 60, 80]] },
+    mid:  { H: [[10, 15, 20], [20, 30, 40], [40, 60, 80], [80, 120, 160]] },
+    high: { V: [[10, 20, 30], [15, 45, 60], [15, 90, 120], [0, 180, 240]] },
+  };
+  const OF = { UT: PAYS.low.H, HO: PAYS.low.V, MA: PAYS.mid.H, TE: PAYS.mid.H, RE: PAYS.high.V, HC: PAYS.high.V };
   const wrong = [];
   for (const ind of E.INDUSTRIES) for (let l = 1; l <= 4; l++) {
-    const t = E.tierTable(ind, l), bill = E.supplierBill(ind, l), u = 5 * l;
-    const want = [];
-    MARGIN[ind].forEach((m, k) => { want.push(Math.max(k ? want[k - 1] + 5 : 0, bill + m * u)); });
-    if (!same(t.pays, want)) wrong.push(`${ind} L${l} ${t.pays.join("/")} not ${want.join("/")}`);
+    const t = E.tierTable(ind, l);
+    if (!same(t.pays, OF[ind][l - 1])) wrong.push(`${ind} L${l} ${t.pays.join("/")} not ${OF[ind][l - 1].join("/")}`);
   }
-  check("every tier of every card is its bill plus its margin, never under $0, each $5 over the one below", wrong.length === 0, wrong.slice(0, 3).join("; "));
+  check("every tier of every card pays its share of the bill", wrong.length === 0, wrong.slice(0, 3).join("; "));
   const pins = [
-    ["MA", 2, { icons: [0, 5, 8], price: [0, 3, 5], pays: [30, 40, 60] }, "Auto Plant (Hard, bill $20): +$10, +$20, +$40"],
-    ["HC", 1, { icons: [0, 2, 3], price: [0, 5, 8], pays: [15, 20, 30] }, "Urgent Care Clinic (Hard, bill $15): $15 / $20 / $30"],
-    ["RE", 3, { icons: [0, 7, 12], price: [0, 3, 4], pays: [60, 75, 105] }, "a Retail Level 3 (Medium, bill $60): breakeven, +$15, +$45"],
-    ["TE", 2, { icons: [0, 2, 4], price: [0, 4, 6], pays: [20, 30, 50] }, "App Startup, upgraded (Medium, bill $20): $20 / $30 / $50"],
-    ["HO", 1, { icons: [0, 1, 2], price: [0, 4, 7], pays: [0, 5, 10] }, "a Hospitality Level 1 (Easy, bill $5): $0 / $5 / $10"],
-    ["UT", 4, { icons: [0, 14, 24], price: [0, 3, 4], pays: [0, 20, 60] }, "a Utilities Level 4 (Easy, bill $40): $0 / $20 / $60"],
+    ["MA", 2, { icons: [0, 5, 8], price: [0, 3, 5], pays: [20, 30, 40] }, "Auto Plant (horizontal, bill $20): breakeven, +$10, +$20"],
+    ["HC", 1, { icons: [0, 2, 3], price: [0, 5, 8], pays: [10, 20, 30] }, "Urgent Care Clinic (vertical, bill $15): $10 / $20 / $30"],
+    ["RE", 3, { icons: [0, 7, 12], price: [0, 3, 4], pays: [15, 90, 120] }, "a Retail Level 3 (vertical, bill $60): -$45, +$30, +$60"],
+    ["TE", 2, { icons: [0, 2, 4], price: [0, 4, 6], pays: [20, 30, 40] }, "App Startup, upgraded (horizontal, bill $20): $20 / $30 / $40"],
+    ["HO", 1, { icons: [0, 1, 2], price: [0, 4, 7], pays: [4, 8, 10] }, "a Hospitality Level 1 (vertical, bill $5): $4 / $8 / $10"],
+    ["UT", 4, { icons: [0, 14, 24], price: [0, 3, 4], pays: [40, 60, 80] }, "a Utilities Level 4 (horizontal, bill $40): $40 / $60 / $80"],
   ];
   for (const [ind, lvl, want, name] of pins) {
     const got = E.tierTable(ind, lvl);
@@ -187,28 +185,28 @@ section("Earn: the tiers printed on the cards - a margin over the bill, by how h
   for (const ind of E.INDUSTRIES) for (let l = 1; l <= 4; l++) {
     const t = E.tierTable(ind, l);
     if (!(t.pays[0] < t.pays[1] && t.pays[1] < t.pays[2])) rising = false;
-    if (t.pays.some((v) => v % 5 !== 0 || v < 0)) fives = false;
+    if (t.pays.some((v) => v < 0 || (v % 5 !== 0 && E.supplierBill(ind, l) !== 5))) fives = false;
     if (!(t.icons[1] <= t.icons[2] && t.price[1] < t.price[2])) nested = false;
     if (t.pays[0] === 0) zeros.push(ind + l);
   }
   check("every card's three tiers rise, on every level of every industry", rising);
-  check("every payout is a multiple of $5, and none is below $0", fives);
-  check("only the Easy industries' Minimum pays $0 - the whole bill wasted", zeros.length > 0 && zeros.every((z) => /^(HO|UT)/.test(z)), zeros.join(" "));
+  check("every payout is a multiple of $5 unless the bill itself is $5, and none is below $0", fives);
+  check("the Minimum pays $0 - the whole bill wasted - at Level 4 of the vertical industries and nowhere else", same(zeros.slice().sort(), ["HC4", "HO4", "RE4"]), zeros.join(" "));
   check("the top tier always asks for more than the middle", nested);
-  check("only Manufacturing's Minimum leaves a profit, and every top tier does",
-    E.INDUSTRIES.every((i) => [1, 2, 3, 4].every((l) => { const t = E.tierTable(i, l), b = E.supplierBill(i, l); return (i === "MA" ? t.pays[0] > b : t.pays[0] <= b) && t.pays[2] > b; })));
+  check("a horizontal Minimum is the bill exactly, a vertical one always under it, and every other tier a profit",
+    E.INDUSTRIES.every((i) => [1, 2, 3, 4].every((l) => { const t = E.tierTable(i, l), b = E.supplierBill(i, l); return (/^(UT|MA|TE)$/.test(i) ? t.pays[0] === b : t.pays[0] < b) && t.pays[1] > b && t.pays[2] === 2 * b; })));
 }
 
 section("Earn: the best tier fully met, and the Minimum otherwise");
 {
   const pay = (icons, px) => E.tierFor("MA", 2, icons, px).pays;
-  check("6 icons at $5 collects the middle tier, $40", pay(6, 5) === 40, `$${pay(6, 5)}`);
-  check("9 icons at $4 still collects $40 - the top tier needs $5", pay(9, 4) === 40, `$${pay(9, 4)}`);
-  check("9 icons at $5 collects the top tier, $60", pay(9, 5) === 60, `$${pay(9, 5)}`);
-  check("3 icons at $9 collects the Minimum, $30 - a high price is not enough alone", pay(3, 9) === 30, `$${pay(3, 9)}`);
-  check("no icons at all still collects the Minimum", pay(0, 2) === 30, `$${pay(0, 2)}`);
-  check("exactly on both thresholds counts", pay(5, 3) === 40 && pay(8, 5) === 60);
-  check("a dollar short on price drops a tier", pay(5, 2) === 30 && pay(8, 4) === 40);
+  check("6 icons at $5 collects the middle tier, $30", pay(6, 5) === 30, `$${pay(6, 5)}`);
+  check("9 icons at $4 still collects $30 - the top tier needs $5", pay(9, 4) === 30, `$${pay(9, 4)}`);
+  check("9 icons at $5 collects the top tier, $40", pay(9, 5) === 40, `$${pay(9, 5)}`);
+  check("3 icons at $9 collects the Minimum, $20 - a high price is not enough alone", pay(3, 9) === 20, `$${pay(3, 9)}`);
+  check("no icons at all still collects the Minimum", pay(0, 2) === 20, `$${pay(0, 2)}`);
+  check("exactly on both thresholds counts", pay(5, 3) === 30 && pay(8, 5) === 40);
+  check("a dollar short on price drops a tier", pay(5, 2) === 20 && pay(8, 4) === 30);
 }
 
 section("Earn: a company is paid what its card says, in one go");
@@ -267,7 +265,7 @@ section("The sheet's worked example: one Closing, one company");
     E.runProduction(st, quiet);
     check("the $8 plot's owner collects $1 and the $12 plot's owner $2", A.cash === 1 && B.cash === 2, `A $${A.cash}, B $${B.cash}`);
     check("the company pays $20 to its suppliers and $3 in rent: $23", 500 - tenant.cash === 23, `paid $${500 - tenant.cash}`);
-    check("plus the middle tier's $40, that leaves $17 before its pot share", E.tierFor("MA", 2, 6, 5).pays - 23 === 17);
+    check("plus the middle tier's $30, that leaves $7 before its pot share", E.tierFor("MA", 2, 6, 5).pays - 23 === 7);
   } else {
     /* The two plots share a road on this board, so they cannot be priced apart; the
        rule is still checked against whatever they are worth. */

@@ -138,33 +138,14 @@ export const RULEBOOK_PT = [
         "p": "Conte seus ícones de demanda exatamente como este manual descreve e então leia as três faixas da carta no lugar da tabela de faixas. A faixa do meio e a mais alta pedem duas coisas cada: ícones suficientes e um preço de mercado igual ou maior que o impresso. A carta escreve isso de forma curta: 3i+$5 quer dizer pelo menos 3 ícones e preço de mercado de $5 ou mais. Receba o valor impresso na faixa mais alta em que as duas coisas forem verdade. Se nenhuma for cumprida, você ainda recebe o Mínimo, mesmo sem ícones. Nada é multiplicado."
       },
       {
-        "p": "Cada faixa é uma margem sobre a conta de fornecedores da própria carta, definida por quão difícil é entrar no setor dela. Se espalhar em vez de empilhar, um custo de construção alto, um custo de operação alto e poucas linhas de demanda no mapa deixam um setor mais difícil, e os mais difíceis pagam as margens mais generosas. Um prejuízo ou lucro pequeno é $5 no Nível 1, $10 no Nível 2, $15 no Nível 3 e $20 no Nível 4. Um prejuízo grande ou um lucro normal é o dobro disso, um lucro bom o triplo, e um lucro ótimo o quádruplo. Um prejuízo grande pode ser a conta inteira, então o Mínimo de uma carta Fácil paga $0. As partes dos fundos vêm por cima e não contam aqui."
+        "p": "Cada faixa é uma parte da conta de fornecedores da própria carta, o OPEX dela, e as partes são iguais para todos os setores. Só o Mínimo os diferencia. Um setor horizontal, que se espalha, sempre cobre a própria conta. Um vertical, que empilha, tem mais a perder quanto mais alto fica: um quarto da conta no Nível 1, e a conta inteira no Nível 4. Os valores são arredondados para $5, menos numa conta de $5, que é calculada dólar a dólar. As partes dos fundos vêm por cima e não contam aqui."
       },
       {
         "table": {
-          "head": [
-            "Grau",
-            "Setores",
-            "Mínimo",
-            "Faixa do meio",
-            "Faixa mais alta"
-          ],
+          "head": ["Setores", "Mínimo, Nível 1", "Mínimo, Nível 2", "Mínimo, Nível 3", "Mínimo, Nível 4", "Faixa do meio", "Faixa mais alta"],
           "rows": [
-            [
-              "Fácil",
-              "Hotelaria, Serviços Públicos",
-              "prejuízo grande",
-              "prejuízo pequeno",
-              "lucro pequeno"
-            ],
-            [
-              "Médio",
-              "Varejo, Tecnologia", "empate", "lucro pequeno", "lucro bom"
-            ],
-            [
-              "Difícil",
-              "Saúde", "empate", "lucro pequeno", "lucro bom"],
-            ["Difícil", "Manufatura", "lucro pequeno", "lucro", "lucro ótimo"]
+            ["Verticais: Varejo, Hotelaria, Saúde", "-25%", "-50%", "-75%", "-100%", "+50%", "+100%"],
+            ["Horizontais: Serviços Públicos, Manufatura, Tecnologia", "empate", "empate", "empate", "empate", "+50%", "+100%"]
           ]
         }
       },
@@ -196,7 +177,7 @@ export const RULEBOOK_PT = [
         }
       },
       {
-        "p": "Exemplo: uma Montadora de Nível 2 é uma carta Difícil com uma conta de $20. O Mínimo dela paga $30. A faixa do meio, 5 ícones e $3, paga $40. A faixa mais alta, 8 ícones e $5, paga $60. Com 6 ícones a $5 ela recebe $40. Com 9 ícones a $4 ela ainda recebe $40, porque a faixa mais alta precisa de $5. Com 9 ícones a $5 ela recebe $60. Com 3 ícones a $9 ela recebe o Mínimo, $30."
+        "p": "Exemplo: uma Montadora de Nível 2 é uma carta horizontal com uma conta de $20. O Mínimo dela paga $20. A faixa do meio, 5 ícones e $3, paga $30. A faixa mais alta, 8 ícones e $5, paga $40. Com 6 ícones a $5 ela recebe $30. Com 9 ícones a $4 ela ainda recebe $30, porque a faixa mais alta precisa de $5. Com 9 ícones a $5 ela recebe $40. Com 3 ícones a $9 ela recebe o Mínimo, $20."
       },
       {
         "p": "As faixas de todas as cartas, por setor e pelo nível da empresa. Uma empresa expandida lê a linha do seu novo nível."
@@ -216,43 +197,43 @@ export const RULEBOOK_PT = [
             [
               "Serviços Públicos (UT)",
               "Nível 1",
-              "$0",
-              "1",
               "$5",
+              "1",
+              "$8",
               "2",
               "$10"
             ],
             [
               "Serviços Públicos (UT)",
               "Nível 2",
-              "$0",
+              "$10",
               "4",
-              "$5",
+              "$15",
               "6",
               "$20"
             ],
             [
               "Serviços Públicos (UT)",
               "Nível 3",
-              "$0",
+              "$20",
               "7",
-              "$5",
+              "$30",
               "12",
-              "$35"
+              "$40"
             ],
             [
               "Serviços Públicos (UT)",
               "Nível 4",
-              "$0",
+              "$40",
               "14",
-              "$20",
+              "$60",
               "24",
-              "$60"
+              "$80"
             ],
             [
               "Varejo (RE)",
               "Nível 1",
-              "$15",
+              "$10",
               "2",
               "$20",
               "3",
@@ -261,97 +242,97 @@ export const RULEBOOK_PT = [
             [
               "Varejo (RE)",
               "Nível 2",
-              "$30",
+              "$15",
               "5",
-              "$40",
+              "$45",
               "8",
               "$60"
             ],
             [
               "Varejo (RE)",
               "Nível 3",
-              "$60",
+              "$15",
               "7",
-              "$75",
+              "$90",
               "12",
-              "$105"
+              "$120"
             ],
             [
               "Varejo (RE)",
               "Nível 4",
-              "$120",
+              "$0",
               "12",
-              "$140",
+              "$180",
               "20",
-              "$180"
+              "$240"
             ],
             [
               "Hotelaria (HO)",
               "Nível 1",
-              "$0",
+              "$4",
               "1",
-              "$5",
+              "$8",
               "2",
               "$10"
             ],
             [
               "Hotelaria (HO)",
               "Nível 2",
-              "$0",
-              "2",
               "$5",
+              "2",
+              "$15",
               "4",
               "$20"
             ],
             [
               "Hotelaria (HO)",
               "Nível 3",
-              "$0",
-              "5",
               "$5",
+              "5",
+              "$30",
               "8",
-              "$35"
+              "$40"
             ],
             [
               "Hotelaria (HO)",
               "Nível 4",
               "$0",
               "10",
-              "$20",
+              "$60",
               "16",
-              "$60"
+              "$80"
             ],
             [
               "Manufatura (MA)",
               "Nível 1",
-              "$15",
+              "$10",
               "2",
-              "$20",
+              "$15",
               "4",
-              "$30"
+              "$20"
             ],
             [
               "Manufatura (MA)",
               "Nível 2",
-              "$30",
+              "$20",
               "5",
-              "$40",
+              "$30",
               "8",
-              "$60"
+              "$40"
             ],
             [
               "Manufatura (MA)",
               "Nível 3",
-              "$55",
+              "$40",
               "10",
-              "$70",
+              "$60",
               "16",
-              "$100"
+              "$80"
             ],
             [
               "Manufatura (MA)",
               "Nível 4",
-              "$100",
+              "$80",
               "19",
               "$120",
               "32",
@@ -360,7 +341,7 @@ export const RULEBOOK_PT = [
             [
               "Saúde (HC)",
               "Nível 1",
-              "$15",
+              "$10",
               "2",
               "$20",
               "3",
@@ -369,29 +350,29 @@ export const RULEBOOK_PT = [
             [
               "Saúde (HC)",
               "Nível 2",
-              "$30",
+              "$15",
               "4",
-              "$40",
+              "$45",
               "6",
               "$60"
             ],
             [
               "Saúde (HC)",
               "Nível 3",
-              "$60",
+              "$15",
               "7",
-              "$75",
+              "$90",
               "12",
-              "$105"
+              "$120"
             ],
             [
               "Saúde (HC)",
               "Nível 4",
-              "$120",
+              "$0",
               "14",
-              "$140",
+              "$180",
               "24",
-              "$180"
+              "$240"
             ],
             [
               "Tecnologia (TE)",
@@ -400,7 +381,7 @@ export const RULEBOOK_PT = [
               "1",
               "$15",
               "2",
-              "$25"
+              "$20"
             ],
             [
               "Tecnologia (TE)",
@@ -409,25 +390,25 @@ export const RULEBOOK_PT = [
               "2",
               "$30",
               "4",
-              "$50"
+              "$40"
             ],
             [
               "Tecnologia (TE)",
               "Nível 3",
               "$40",
               "3",
-              "$55",
+              "$60",
               "6",
-              "$85"
+              "$80"
             ],
             [
               "Tecnologia (TE)",
               "Nível 4",
               "$80",
               "4",
-              "$100",
+              "$120",
               "8",
-              "$140"
+              "$160"
             ]
           ]
         }
@@ -471,7 +452,7 @@ export const RULEBOOK_PT = [
         "h": "Um Encerramento, uma empresa"
       },
       {
-        "p": "Uma Montadora de Nível 2 está em dois lotes alugados que valem $8 e $12. Ela alcança 6 ícones e a Manufatura vende a $5. Ela paga $10 à Saúde e $10 à Tecnologia, e $1 + $2 de aluguel: $23 ao todo. Ela recebe a faixa do meio, $40. Sobram $17, antes da parte dela no fundo da Manufatura."
+        "p": "Uma Montadora de Nível 2 está em dois lotes alugados que valem $8 e $12. Ela alcança 6 ícones e a Manufatura vende a $5. Ela paga $10 à Saúde e $10 à Tecnologia, e $1 + $2 de aluguel: $23 ao todo. Ela recebe a faixa do meio, $30. Sobram $7, antes da parte dela no fundo da Manufatura."
       },
       {
         "h": "Como ler a carta"
