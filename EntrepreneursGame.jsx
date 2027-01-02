@@ -22,11 +22,11 @@ const IND_COLOR = { UT: "#D9C70D", RE: "#5DD067", HO: "#DA421D", MA: "#744BAA", 
 const IND_NAME = { UT: "Utilities", RE: "Retail", HO: "Hospitality", MA: "Manufacturing", HC: "Healthcare", TE: "Technology" };
 const IND_ABILITY = {
   UT: "Counts demand across a level\u00d7level block of districts around it. Never uses hubs.",
-  RE: "A chain of its level in shopfronts: one branch per level above the first, each in a reachable district on ground somebody owns. Never uses hubs.",
-  HO: "Counts each business or hub within [level] plots of it as an icon, on top of the grid.",
-  MA: "Counts up to [level] icons from other industries' rows in its home district, on top of its own.",
-  HC: "Reaches every district on the hub network, not just its own.",
-  TE: "Its thresholds are its own: it reaches its better tiers on fewer icons than any other industry.",
+  RE: "Its own district, and one more for every branch: a branch per level, each on an empty owned plot in a district next to the chain. Never uses hubs.",
+  HO: "Collects $3 at the end of Revenue for every structure within [level] plots of it: the bank pays for hubs, the other owners pay for theirs.",
+  MA: "Counts up to [level] icons from other industries' rows in its home district, and may use their price.",
+  HC: "Its own district, and one hub district per level, without touching a hub.",
+  TE: "Counts one more icon for every company in the city from the industries that supply it.",
 };
 
 const PLAYER_COLORS = ["#1B8FB3", "#D06A10", "#7B61D9", "#D9416B", "#2E9E57", "#A37F00"];
@@ -193,6 +193,37 @@ function bfsDistances(graph, startNodes) {
    stood in the way of the one-sentence price rule, because a hub on a road is
    not standing on any of the five squares that rule counts. */
 const orthOf = (board, plot) => (board.orth && board.orth[plot]) || [];
+/* THE FOUR SPACES WITH NO PLOT. A district is a ring of eight spaces and its tile prints a
+   plot on four of them; the other four are streets and squares nobody can ever buy. The
+   White-Label Supplier builds there: a Manufacturing company may take one of those spaces
+   as its new wing when it upgrades. No deed, so no rent, and nobody can buy it from under
+   the company. A space is known by the same key a plot would have had, and it is written
+   into cellOf and orth only when something is built on it, so nothing that walks the
+   plots of the city - buying, hubs, launching - ever meets one. */
+const gapXY = (r, c, pos) => `${(c - 1) * 3 + COORDS[pos][0]},${(r - 1) * 3 + COORDS[pos][1]}`;
+const plotIsGap = (board, plot) => !(plot in board.graph);
+function gapsBeside(board, footprint) {
+  const at = {};
+  // real plots, and spaces already built on; a space somebody only looked at is not there
+  Object.keys(board.orth).forEach((k) => { const c = board.cellOf[k]; at[gapXY(c.r, c.c, c.pos)] = k; });
+  const out = new Map();
+  Object.keys(board.tiles).forEach((d) => {
+    const [r, c] = d.split(",").map(Number);
+    ALL_POS.forEach((pos) => {
+      const k = plotKey(r, c, pos);
+      if (k in board.graph || k in board.occupiedBy) return;
+      const [x, y] = gapXY(r, c, pos).split(",").map(Number);
+      const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => at[`${x + dx},${y + dy}`]).filter((n) => n && n !== k);
+      if (near.some((n) => footprint.includes(n))) out.set(k, { r, c, pos, near });
+    });
+  });
+  return out;
+}
+function claimGap(board, plot, gap) {
+  board.cellOf[plot] = { r: gap.r, c: gap.c, pos: gap.pos, tname: board.tiles[`${gap.r},${gap.c}`] };
+  board.orth[plot] = gap.near.slice();
+  gap.near.forEach((n) => { if (!board.orth[n].includes(plot)) board.orth[n].push(plot); });
+}
 /* Is this plot itself a hub? */
 const plotIsLH = (board, plot) => (board.lhPlots || []).includes(plot);
 /* A Megacorp headquarters is public infrastructure. It stops trading, but its loading
@@ -246,7 +277,7 @@ const lhCount = (board) => (board.lhPlots || []).length;
                  dropped onto land somebody has already paid for. */
 const plotFree = (board, plot) => !(plot in board.occupiedBy) && !plotIsLH(board, plot);
 const plotBuildable = (board, plot) => plot in board.owner && plotFree(board, plot);
-const plotBuyable = (board, plot) => !(plot in board.owner) && !plotIsLH(board, plot);
+const plotBuyable = (board, plot) => plot in board.graph && !(plot in board.owner) && !plotIsLH(board, plot);
 const lhPlaceable = (board, plot) => !(plot in board.owner) && plotFree(board, plot);
 /* RETAIL OPENS BRANCHES INSTEAD OF REACHING ABSTRACTLY.
 
@@ -284,11 +315,15 @@ const lhPlaceable = (board, plot) => !(plot in board.owner) && plotFree(board, p
    them from ever colliding with a real one. Hospitality counts each as its own
    building, which is what any structure in range should do. */
 const branchId = (bizId, n) => -(bizId * 100 + n + 1);
-/* A RETAIL CHAIN IS ITS LEVEL IN SHOPFRONTS, the home plot included: a level-1 chain
-   is one shop, a level-3 chain is its home and two branches, standing in three
-   districts. It used to be a branch PER level on top of the home - four districts at
-   level 3 - which is one more than the designer's own count of the chain. */
-const branchesWanted = (biz) => (bizInd(biz) === "RE" ? Math.max(0, biz.level - 1) : 0);
+/* ONE BRANCH PER LEVEL, on top of the home plot: a level-1 chain sells in two districts
+   and a level-4 chain in five. The designer's rule of 1 January 2027: a branch is placed
+   when the company is launched and when it is upgraded, at no other time, and it HAS to be
+   placed. With no disc for it, or no empty owned plot in a district next to the chain,
+   the launch or the upgrade cannot happen. Buying that ground ahead is Retail's craft.
+
+   The beginner game has no BUY, so there is never an empty owned plot to stand on: a chain
+   there is its home shop alone. */
+const branchesWanted = (biz) => (bizInd(biz) === "RE" ? biz.level : 0);
 const branchPlotsOf = (board, biz) =>
   Object.keys(board.branches || {}).filter((k) => board.branches[k].bizId === biz.id);
 const branchDistricts = (board, biz) =>
@@ -299,44 +334,49 @@ function districtsTouch(a, b) {
   const [ar, ac] = a.split(",").map(Number), [br, bc] = b.split(",").map(Number);
   return Math.abs(ar - br) + Math.abs(ac - bc) === 1;
 }
-/* Where the next branch goes: of the districts this chain can still REACH - the
-   ones orthogonally next to something it already covers - the one with the most
-   open Retail demand, and inside it a plot SOMEBODY ALREADY OWNS. Returning null when
-   the chain is boxed in is correct: a chain that cannot extend does not extend.
-
-   A branch used to take free ground for nothing: it looked only at plots nobody held,
-   then wrote itself in as the owner. The whole price was a disc, while the same plot
-   bought through BUY costs cash and a disc - so Retail scaled its reach for free while
-   every other industry paid for its land. Now the ground has to be owned first, by you
-   or by a rival, and a branch on a rival's plot pays them rent like any other
-   structure. Retail keeps its own special way of scaling; it stops getting it free. */
-function branchSpot(state, p, biz) {
-  const board = state.board;
-  const covered = new Set([...footprintDistricts(board, biz.footprint), ...branchDistricts(board, biz)]);
-  let best = null, bestScore = -1;
-  for (const k of Object.keys(board.graph)) {
-    if (!(k in board.owner) || !plotFree(board, k)) continue;   // the ground must already be owned
-    const c = board.cellOf[k];
-    const d = `${c.r},${c.c}`;
-    if (covered.has(d)) continue;
-    if (![...covered].some((cd) => districtsTouch(cd, d))) continue;
-    const sc = openIconsFor(state, "RE", k);
-    if (sc > bestScore) { bestScore = sc; best = k; }
-  }
-  return best;
+/* Every plot the next branch may stand on: empty, owned by somebody - by you or by a rival,
+   who then draws rent from it - and in a district the chain does not cover yet, next to
+   one it does. `picked` are branches already chosen and not yet built. */
+function branchOptions(board, footprint, standing = [], picked = []) {
+  const dOf = (k) => { const c = board.cellOf[k]; return `${c.r},${c.c}`; };
+  const covered = new Set([...footprint, ...standing, ...picked].map(dOf));
+  return Object.keys(board.graph).filter((k) => plotBuildable(board, k)
+    && !footprint.includes(k) && !picked.includes(k)
+    && !covered.has(dOf(k)) && [...covered].some((d) => districtsTouch(d, dOf(k))));
 }
-function placeBranches(state, p, biz, log) {
+/* `n` more branches for this chain, or null when they cannot all be placed. Picked plots
+   arrive from the screen or over the wire and are checked one by one in order; with none
+   the best open demand is taken. Taking any reachable district never closes off another,
+   so if the greedy walk runs dry no other walk would have done better. */
+function planBranches(state, p, footprint, standing, n, picks) {
+  const plan = [];
+  if (picks && (!Array.isArray(picks) || picks.length !== n)) return null;
+  while (plan.length < n) {
+    const opts = branchOptions(state.board, footprint, standing, plan);
+    if (!opts.length) return null;
+    if (picks) {
+      const want = picks[plan.length];
+      if (!opts.includes(want)) return null;
+      plan.push(want);
+    } else {
+      let best = opts[0], score = -Infinity;
+      for (const k of opts) {
+        const s = openIconsFor(state, "RE", k) * 10 + (state.board.owner[k] === p.id ? 1 : 0);
+        if (s > score) { score = s; best = k; }
+      }
+      plan.push(best);
+    }
+  }
+  return plan;
+}
+/* How many branches launching this card takes: none outside Retail, none in the beginner game. */
+const branchesToLaunch = (state, bp) => (bp.ind === "RE" && !isBeginner(state) ? bp.lvl : 0);
+const branchesToUpgrade = (state, b) => (bizInd(b) === "RE" && !isBeginner(state) ? 1 : 0);
+function openBranches(state, p, biz, plots, log) {
   const board = state.board;
-  let have = branchPlotsOf(board, biz).length;
-  const want = branchesWanted(biz);
-  while (have < want) {
-    if (discsFree(state, p) <= 0) break;          // a branch you cannot staff is not opened
-    const spot = branchSpot(state, p, biz);
-    if (!spot) break;
-    /* the ground is already owned, by this player or a rival - a branch no longer takes it */
-    board.occupiedBy[spot] = branchId(biz.id, have);
+  for (const spot of plots) {
+    board.occupiedBy[spot] = branchId(biz.id, branchPlotsOf(board, biz).length);
     board.branches[spot] = { playerId: p.id, bizId: biz.id };
-    have++;
     if (log) log(logMsg("{0} opens a {1} branch in {2}.", p.name, biz.bp.name, plotLabel(board, spot)), p.id);
   }
 }
@@ -623,8 +663,19 @@ function placeableFor(state, owner, biz) {
   const direct = slots.filter((s) => !s.cross).length * exchangeRate(state, biz);
   const cross = bizInd(biz) === "MA"
     ? Math.min(biz.level, slots.filter((s) => s.cross).length) : 0;
-  const neighbours = bizInd(biz) === "HO" ? hoBonusUnits(state, biz, owner) : 0;
-  return direct + cross + neighbours;
+  /* The structures round a hotel are customers who pay (see hotelTrade), not icons. They
+     still move units in the two older ways of playing, which have no tiers to pay. */
+  const neighbours = bizInd(biz) === "HO" && !trialOn(state) ? hoBonusUnits(state, biz, owner) : 0;
+  const clients = trialOn(state) ? techClients(state, biz) * exchangeRate(state, biz) : 0;
+  return direct + cross + neighbours + clients;
+}
+/* A Technology company sells to the trades that supply it: every company standing in the
+   city from an industry printed as a supplier on its card is one more icon, whoever owns
+   it. A shell in the bank and a headquarters buy nothing. */
+function techClients(state, biz) {
+  if (bizInd(biz) !== "TE") return 0;
+  const from = new Set((biz.bp.deps || []).map((d) => d.ind));
+  return state.players.reduce((n, q) => n + activeBiz(q).filter((b) => b.id !== biz.id && from.has(bizInd(b))).length, 0);
 }
 function sellableFrom(state, owner, bp, footprint) {
   const probe = { id: -1, bp, footprint, level: bp.lvl, upgraded: false, distressed: false,
@@ -641,7 +692,31 @@ function bestSellableFor(state, p, bp) {
   for (const plot of mine) best = Math.max(best, sellableFrom(state, p, bp, [plot]));
   return best;
 }
+/* Would this chain have room for `n` branches, if `extra` were bought as well? */
+function wouldCarryBranches(state, footprint, standing, n, extra) {
+  const board = state.board, plan = [];
+  const view = extra && !(extra in board.owner) ? { ...board, owner: { ...board.owner, [extra]: 0 } } : board;
+  while (plan.length < n) {
+    const o = branchOptions(view, footprint, standing, plan);
+    if (!o.length) return false;
+    plan.push(o[0]);
+  }
+  return true;
+}
+/* The best plot a player holds to open this Retail card on: one its branches can follow. */
+function retailHome(state, p, bp) {
+  let best = null, score = -Infinity;
+  for (const k of Object.keys(state.board.graph)) {
+    if (!plotBuildable(state.board, k)) continue;
+    const plan = planBranches(state, p, [k], [], bp.lvl);
+    if (!plan) continue;
+    const s = [k, ...plan].reduce((a, x) => a + openIconsFor(state, "RE", x), 0) + (state.board.owner[k] === p.id ? 0.5 : 0);
+    if (s > score) { score = s; best = k; }
+  }
+  return best;
+}
 function findFootprint(board, nPlots, rng, state, ind, bp, owner) {
+  if (state && bp && owner && branchesToLaunch(state, bp)) { const h = retailHome(state, owner, bp); return h ? [h] : null; }
   /* Normally you may only build on ground you already own. In the beginner mode
      there is no BUY, so building claims the ground instead and the search looks
      at every free plot nobody holds. Without this the pool is empty on turn one
@@ -904,13 +979,22 @@ function reachableDistricts(state, biz, chosenExtra) {
   const canUseLH = bizInd(biz) !== "UT" && bizInd(biz) !== "RE";
   const touchesAnyLH = biz.footprint.some((plot) => plotHasLH(board, plot));
   if (canUseLH && (bizInd(biz) === "HC" || touchesAnyLH)) {
-    // one shared network: every district any hub reaches becomes reachable
-    lhDistricts(board).forEach((d) => out.add(d));
+    /* One shared network: every district any hub reaches becomes reachable - except to
+       Healthcare, which needs no hub beside it but is referred patients from one hub
+       district per level. The best ones are taken for it: nobody would choose worse. */
+    let hubs = [...lhDistricts(board)];
+    if (bizInd(biz) === "HC") {
+      const rows = (d) => (state.demand.tiles[d] ? state.demand.tiles[d].rows : [])
+        .filter((ri, i) => ri === "HC" && slotOpen(state.demand, d, i, 0, state.quarter)).length;
+      hubs = hubs.filter((d) => !home.has(d)).sort((a, b) => rows(b) - rows(a) || (a < b ? -1 : 1)).slice(0, biz.level);
+    }
+    hubs.forEach((d) => out.add(d));
   }
   if (bizInd(biz) === "UT") utBlock(state, biz, home).forEach((d) => out.add(d));
   if (bizInd(biz) === "RE") {
     /* Where the chain stands, not where it fancies this quarter. */
-    branchDistricts(board, biz).forEach((d) => out.add(d));
+    // ...and trades: a branch on ground nobody owns any more is shut, like any company
+    branchPlotsOf(board, biz).filter((k) => k in board.owner).forEach((k) => out.add(districtOf(board, k)));
     /* The Supply Chain Expert still reaches one district further, and that one is
        still a choice rather than a building - it is a person, not a shop. Being a
        choice, it is PINNED for the length of a delivery. bestExtraDistrictsForRE
@@ -947,7 +1031,7 @@ function exchangeRate(state, biz) {
   return 1;
 }
 /* Every plot within `level` steps of this company's footprint, the footprint itself
-   excluded. Walked breadth-first over the plot graph, so "within 3" means three plots
+   excluded. Walked breadth-first over plots that share an edge - no corners - so "within 3" means three plots
    away by road, not three plots as the crow flies. */
 function plotsWithinReach(board, footprint, level) {
   const foot = new Set(footprint);
@@ -957,7 +1041,7 @@ function plotsWithinReach(board, footprint, level) {
   for (let step = 0; step < level; step++) {
     const next = [];
     for (const plot of frontier) {
-      for (const n of (board.graph[plot] || [])) {
+      for (const n of orthOf(board, plot)) {
         if (seen.has(n)) continue;
         seen.add(n);
         next.push(n);
@@ -992,6 +1076,57 @@ function hoBonusUnits(state, biz, owner) {
   const hubs = inReach.filter((k) => plotIsLH(board, k)).length;
   return businesses.size + hubs;
 }
+/* THE HOTEL TRADE. At the end of Revenue, once everybody has been paid, a Hospitality
+   company collects $3 for every structure within its level in plots: the same $3 a
+   structure adds to the land beside it. Every built plot is a structure, so a company
+   spread over three plots is three. The bank pays for a hub; whoever owns any other
+   structure pays for it, closed or trading, company, branch or headquarters. Your own
+   buildings would be paying you, so they pay nothing, and nobody answers for a shell in
+   the bank. */
+const HOTEL_TRADE = 3;
+function structureOwner(state, plot) {
+  const br = state.board.branches && state.board.branches[plot];
+  if (br) return state.players.find((q) => q.id === br.playerId) || null;
+  const id = state.board.occupiedBy[plot];
+  for (const q of state.players) {
+    const b = q.businesses.find((x) => x.id === id);
+    if (b) return b.distressed ? null : q;
+  }
+  return null;
+}
+function hotelTrade(state, p, biz) {
+  const out = { hubs: 0, own: 0, payers: new Map(), total: 0 };
+  if (bizInd(biz) !== "HO" || !trialOn(state)) return out;
+  for (const k of plotsWithinReach(state.board, biz.footprint, biz.level)) {
+    if (plotIsLH(state.board, k)) { out.hubs++; continue; }
+    if (!(k in state.board.occupiedBy) || state.board.occupiedBy[k] === biz.id) continue;
+    const q = structureOwner(state, k);
+    if (!q) continue;
+    if (p && q.id === p.id) out.own++;
+    else out.payers.set(q.id, (out.payers.get(q.id) || 0) + 1);
+  }
+  out.total = HOTEL_TRADE * (out.hubs + [...out.payers.values()].reduce((a, b) => a + b, 0));
+  return out;
+}
+/* Paid in turn order. A player who cannot find the whole amount pays what they have: a
+   night at somebody's hotel never forces a sale. */
+function runHotelTrade(state, log) {
+  if (!trialOn(state)) return;
+  for (const id of state.turnOrder) {
+    const p = byId(state, id);
+    for (const b of activeBiz(p)) {
+      if (bizInd(b) !== "HO" || !businessCanProduce(state, b)) continue;
+      const trade = hotelTrade(state, p, b);
+      let got = HOTEL_TRADE * trade.hubs;
+      trade.payers.forEach((n, qid) => {
+        const q = byId(state, qid), due = Math.min(Math.max(0, Math.floor(q.cash)), HOTEL_TRADE * n);
+        q.cash -= due; got += due;
+      });
+      p.cash += got;
+      if (log && got > 0) log(logMsg("{0} collects ${1} from the structures around it: ${2} from the bank, ${3} from other players.", b.bp.name, got, HOTEL_TRADE * trade.hubs, got - HOTEL_TRADE * trade.hubs), p.id);
+    }
+  }
+}
 function ownerOf(state, biz) {
   return state.players.find((pl) => pl.businesses.includes(biz)) || null;
 }
@@ -1005,7 +1140,7 @@ function ownerOf(state, biz) {
    player holding it. */
 function deliveryColumnCap(state, biz, owner) {
   const p = owner || ownerOf(state, biz);
-  if (bizInd(biz) === "HC" && hasPersona(p, "preventive")) return 4;
+  if (bizInd(biz) === "HC" && readsWholeRow(state, p)) return 4;
   /* One column higher in the beginner mode. The demand-depth note below says a
      level-1 company is unchanged by the depth rule "because a level-1 company
      still only reaches the level-1 icon" - and with no UPGRADE that is nearly
@@ -1016,6 +1151,11 @@ function deliveryColumnCap(state, biz, owner) {
      where you cannot upgrade and wrong where you can. */
   return Math.min(biz.level + (isBeginner(state) ? 1 : 0), 4);
 }
+/* The beginner game has no UPGRADE, where the Public Health Director's hub and the
+   White-Label Supplier's free space happen, so there the two keep their older powers: the
+   Director's clinics read every column, and only the Supplier is paid the best price in
+   its district. */
+const readsWholeRow = (state, p) => isBeginner(state) && hasPersona(p, "preventive");
 /* `owner` is normally found from the state, but a bot weighing a company it has not
    built yet has no owner to find - it passes one in. Everything else is identical, so
    a bot's idea of what it could sell is the delivery rule itself, not a copy of it. */
@@ -1126,7 +1266,7 @@ function slotPay(state, p, biz, slot) {
   return Math.max(1, pay);
 }
 function aboveLevelDiscount(state, p, biz, levelIdx) {
-  return bizInd(biz) === "HC" && hasPersona(p, "preventive") && levelIdx >= biz.level;
+  return bizInd(biz) === "HC" && readsWholeRow(state, p) && levelIdx >= biz.level;
 }
 /* A company sells exactly what it produces - no more.
 
@@ -1304,15 +1444,17 @@ const PERSONAS = {
   tech_savvy:  { ind: "TE", name: "Systems Architect",
     blurb: "Your Technology companies may upgrade vertically, stacking on one plot instead of needing a free neighbour - or spread as Technology usually does. You choose at each upgrade." },
   preventive:  { ind: "HC", name: "Public Health Director",
-    blurb: "Your Healthcare companies reach every column of a Healthcare row whatever their level - they may count all four icons where a level-1 company counts one." },
+    blurb: "When you take an Upgrade action you may open a Logistic Hub on any empty, unowned plot, free, instead of upgrading a company.",
+    beginner: "Your Healthcare companies reach every column of a Healthcare row whatever their level - they may count all four icons where a level-1 company counts one." },
   product_mgr: { ind: "MA", name: "White-Label Supplier",
-    blurb: "Your Manufacturing may be paid the best price among the rows of its own district, its own row included: that is the price its tiers are checked against." },
+    blurb: "When you upgrade, your Manufacturing may grow into one of the four spaces of a district that have no plot, if it touches the company. Nobody owns that space: no rent, and it can never be bought.",
+    beginner: "Your Manufacturing may be paid the best price among the rows of its own district, its own row included: that is the price its tiers are checked against." },
   customer_or: { ind: "HO", name: "Resort Developer",
     blurb: "Your Hospitality companies may upgrade horizontally, spreading across plots so more businesses and hubs sit adjacent to them - or stack as Hospitality usually does. You choose at each upgrade." },
   supply_chain:{ ind: "RE", name: "Supply Chain Expert",
     blurb: "At the start of Closing, you may raise one industry you do NOT operate by one step; your Retail then reaches one extra district this quarter. You may also decline." },
   gov_rel:     { ind: "UT", name: "Concession Holder",
-    blurb: "At the start of Closing you may switch your concession on: your Utilities then read the market price as $1 higher this quarter - the higher price is the one their tiers are checked against. Every quarter you are paid at that premium, the Utilities price falls one step at the end of the quarter." },
+    blurb: "At the start of Closing you may switch your concession on: your Utilities then read the market price as $1 higher this quarter - the higher price is the one their tiers are checked against. Every quarter you are paid at that premium, the Utilities price falls one step as soon as Revenue is paid." },
 };
 /* ============================== VARIANTS ==============================
    Optional rule changes the host turns on before a game starts. Every one is off
@@ -1514,6 +1656,7 @@ const BEGINNER_PERSONA_KEYS = ["preventive", "product_mgr", "supply_chain", "gov
 const BEGINNER_MAX_SEATS = 4;
 const maxSeatsFor = (beginner) => (beginner ? BEGINNER_MAX_SEATS : 6);
 const hasPersona = (p, key) => !!p && p.persona === key;
+const personaBlurb = (state, key) => (isBeginner(state) && PERSONAS[key].beginner) || PERSONAS[key].blurb;
 
 const ARCHETYPES = ["balanced", "rush_cheap", "upgrade_focus", "tech_heavy", "vest_rebuild"];
 const ARCHETYPE_LABEL = { balanced: "Balanced", rush_cheap: "Rush-Cheap", upgrade_focus: "Upgrade-Focus", tech_heavy: "Tech-Heavy", vest_rebuild: "Harvest & Rebuild" };
@@ -1656,9 +1799,12 @@ const canLaunchMore = (p) => companySlotsUsed(p) < companySlotsFor(p);
    cards; the trial rules have no such number, so it is the supplier bills plus whatever
    rent is really owed. Callers that have no game to hand get the printed reading. */
 const committedOpex = (p, state) => (state && trialOn(state)
-  ? activeBiz(p).reduce((s, b) => s + bizPotBill(state, b) + bizGroundRent(state, p, b), 0)
+  ? openBiz(state, p).reduce((s, b) => s + bizPotBill(state, b) + bizGroundRent(state, p, b), 0)
   : activeBiz(p).reduce((s, b) => s + bizOpex(b), 0));
 /* What a company costs to keep open for a quarter, as the bots weigh it. */
+/* CLOSED: standing on ground nobody owns. It pays no supplier and no rent, earns nothing
+   and takes no share of its pot, until somebody - anybody - buys the land. */
+const openBiz = (state, p) => activeBiz(p).filter((b) => businessCanProduce(state, b));
 const bizRunningCost = (state, p, b) => (trialOn(state)
   ? bizPotBill(state, b) + bizGroundRent(state, p, b)
   : bizOpex(b) + RENT_PER_LEVEL * b.level);
@@ -1721,11 +1867,11 @@ const bizRentAsTenant = (state, b) => b.footprint.reduce((s, plot) => s + plotRe
   }, 0);
 /* Every dollar of rent this player owes, companies and headquarters together. */
 const groundRentDue = (state, p) =>
-  activeBiz(p).reduce((s, b) => s + bizGroundRent(state, p, b), 0) + hqRentDue(state, p);
+  openBiz(state, p).reduce((s, b) => s + bizGroundRent(state, p, b), 0) + hqRentDue(state, p);
 /* Everything owed at the close of this quarter: the supplier bills plus the rent. This is
    what a player has to be able to cover, and what the warning before a purchase tests. */
 const quarterBill = (state, p) =>
-  activeBiz(p).reduce((s, b) => s + bizPotBill(state, b), 0) + groundRentDue(state, p);
+  openBiz(state, p).reduce((s, b) => s + bizPotBill(state, b), 0) + groundRentDue(state, p);
 function safeToSpend(p, spend, addedOpex = 0, buffer = 0.4, state = undefined) {
   return p.cash - spend >= (committedOpex(p, state) + addedOpex) * buffer;
 }
@@ -2173,16 +2319,18 @@ function bandFor(ind, level, icons) {
   return { band, mult: r.m[band], a: r.a, b: r.b };
 }
 /* The price the band multiplies. A Concession Holder's Utilities sell a dollar over the
-   market in a quarter the concession is on; a White-Label Supplier's Manufacturing is
-   paid the best price among the rows of its own district, its own included. */
+   market in a quarter the concession is on; Manufacturing may use the best price among
+   the rows of its own district, its own included. */
 function bandPrice(state, p, biz) {
   const ind = bizInd(biz);
   let px = price(state.pm, ind);
   if (ind === "UT" && p && concessionOn(state, p)) px += 1;
-  if (ind === "MA" && p && hasPersona(p, "product_mgr")) {
+  /* Manufacturing sells its extra icons at the price of the row they come from, so its tiers
+     are checked against the best price it can reach at home, its own included. */
+  if (ind === "MA" && (trialOn(state) && !isBeginner(state) || (p && hasPersona(p, "product_mgr")))) {
     footprintDistricts(state.board, biz.footprint).forEach((tk) => {
       const t = state.demand.tiles[tk];
-      if (t) t.rows.forEach((ri) => { px = Math.max(px, price(state.pm, ri)); });
+      if (t) t.rows.forEach((ri, i) => { if (slotOpen(state.demand, tk, i, 0, state.quarter)) px = Math.max(px, price(state.pm, ri)); });
     });
   }
   return px;
@@ -2209,7 +2357,14 @@ function bestBandRevenueFor(state, p, bp, px) {
   let best = 0;
   for (const plot of mine) {
     const probe = { id: -1, bp, footprint: [plot], level: bp.lvl, upgraded: false, distressed: false, isHQ: false, scored: false, quarterBuilt: state.quarter };
-    best = Math.max(best, paid(bandIcons(state, p, probe)));
+    if (branchesToLaunch(state, bp)) {
+      const plan = planBranches(state, p, [plot], [], bp.lvl) || [];
+      const rows = (x) => { const c = state.board.cellOf[x]; return state.demand.tiles[`${c.r},${c.c}`].rows.filter((r) => r === "RE").length; };
+      const icons = [plot, ...plan].reduce((a, x) => a + rows(x) * Math.min(4, bp.lvl), 0);
+      best = Math.max(best, paid(plan.length ? icons : row.a));
+      continue;
+    }
+    best = Math.max(best, paid(bandIcons(state, p, probe)) + hotelTrade(state, p, probe).total);
   }
   return best;
 }
@@ -2239,7 +2394,7 @@ function cardFace(state, bp, biz) {
     pay: potShares(state, probe(level, upgraded)),
     payNext: canGrow ? potShares(state, probe(level + 1, true)) : null,
     earn: earn(level), earnNext: canGrow ? earn(level + 1) : null,
-    build: bp.setup, plots: SCALING[bp.ind] === "H" ? bp.lvl : 1,
+    build: bp.setup, plots: SCALING[bp.ind] === "H" ? bp.lvl : 1, branches: bp.ind === "RE" && !(state && isBeginner(state)) ? bp.lvl : 0,
     ep: level * levelEP(state), epNext: canGrow ? (level + 1) * levelEP(state) : null,
     sellCard: BP_SELL_PRICE[bp.lvl] || 4, liquidateCard: BP_SOLVENCY_PRICE[bp.lvl] || 2,
     sellCompany: upgraded ? bp.setup : Math.floor(bp.setup / 2),
@@ -2261,6 +2416,8 @@ function runBandRevenue(state, log) {
       else if (log) log(logMsg(r.icons === 1 ? "{0} reaches {1} icon: band {2} pays {3} x ${4} = ${5}." : "{0} reaches {1} icons: band {2} pays {3} x ${4} = ${5}.", b.bp.name, r.icons, BAND_LABEL[r.band], r.mult, r.px, r.revenue), p.id);
     }
   }
+  runHotelTrade(state, log);          // the hotels collect once everybody has been paid
+  runConcessionErosion(state, log);   // and the concession costs the market its step
 }
 
 /* What is upgrading worth, in the same points a build is measured in?
@@ -2284,37 +2441,38 @@ function upgradeScore(state, p, b, assumePlot) {
   const blocked = upgradeBlockedReason(state, p, b);
   /* The reason is a key and its values now, not a sentence. The KEY is the
      stable thing to test - the sentence is whatever language the reader has. */
-  if (blocked && !(assumePlot && blocked.k.startsWith("no owned"))) return -Infinity;
+  if (blocked && !(assumePlot && blocked.k.startsWith("no empty"))) return -Infinity;
   const qLeft = Math.max(1, finalQuarterOf(state) + 1 - (state.quarter || 1));
   const px = price(state.pm, bizInd(b));   // upgrading adds no new supply to the market
   const spreads = upgradeScaling(p, b) === "H";
 
   const nowUnits = Math.min(bizProd(b), sellableForBiz(state, p, b));
-  const nowNet = (unitRevenueOn(state) ? nowUnits * px + Math.max(0, bizProd(b) - nowUnits) * 1 : bandRevenue(state, p, b).revenue)
+  const nowNet = (unitRevenueOn(state) ? nowUnits * px + Math.max(0, bizProd(b) - nowUnits) * 1 : bandRevenue(state, p, b).revenue + hotelTrade(state, p, b).total)
     - bizRunningCost(state, p, b);
 
   /* Where it would grow to. A sideways step reaches from a new plot, so ask the
      delivery rule about the grown footprint rather than assuming the reach is the same. */
-  let grownFootprint = b.footprint;
+  let grownFootprint = b.footprint, shut = 0;
   if (spreads) {
-    let opts = adjacentOwnedFreePlots(state.board, b.footprint);
-    if (!opts.length && assumePlot) opts = [assumePlot];
-    if (!opts.length) return -Infinity;
-    let best = null, bestUnits = -1;
-    for (const plot of opts) {
-      const probe = { ...b, level: b.level + 1, upgraded: true, footprint: [...b.footprint, plot] };
-      const u = sellableForBiz(state, p, probe);
-      if (u > bestUnits) { bestUnits = u; best = plot; }
-    }
+    const best = assumePlot || bestWing(state, p, b);
+    if (!best) return -Infinity;
     grownFootprint = [...b.footprint, best];
+    shut = !assumePlot && !wingOpens(state.board, best) ? plotValue(state, best) + PLOT_PER_STRUCTURE : 0;
   }
   const grown = { ...b, level: b.level + 1, upgraded: true, footprint: grownFootprint };
+  /* A chain's next level comes with its next branch: stand it there while it is weighed. */
+  const shop = branchesToUpgrade(state, b)
+    ? (assumePlot || (planBranches(state, p, b.footprint, branchPlotsOf(state.board, b), 1) || [])[0]) : null;
+  if (shop) state.board.branches[shop] = { playerId: p.id, bizId: b.id };
   const grownProd = bizProd(grown);
   const grownUnits = Math.min(grownProd, sellableForBiz(state, p, grown));
-  const grownNet = (unitRevenueOn(state) ? grownUnits * px + Math.max(0, grownProd - grownUnits) * 1 : bandRevenue(state, p, grown).revenue)
+  const grownNet = (unitRevenueOn(state) ? grownUnits * px + Math.max(0, grownProd - grownUnits) * 1 : bandRevenue(state, p, grown).revenue + hotelTrade(state, p, grown).total)
     - (trialOn(state) ? bizRunningCost(state, p, { ...grown, levels: null }) : bizOpex(grown) + 3 * grown.level);
+  if (shop) delete state.board.branches[shop];
 
-  const cashEP = (grownNet - nowNet) * qLeft / cashToEpRate(state);
+  /* On ground nobody owns it earns nothing this quarter, and the land is still to be paid for. */
+  const gain = shut ? grownNet * (qLeft - 1) - nowNet * qLeft - (qLeft > 1 ? shut : 0) : (grownNet - nowNet) * qLeft;
+  const cashEP = gain / cashToEpRate(state);
   const buildEP = levelEP(state);                        // one more level on the card
   const costEP = bizSetup(b) / cashToEpRate(state);
   let s = cashEP + buildEP - costEP;
@@ -2340,6 +2498,7 @@ function pickLaunchCandidate(p, archetype, pm, missingInds, buffer, state) {
   if (!p.hand.length) return null;
   let scored = [];
   for (const bp of p.hand) {
+    if (state && branchesToLaunch(state, bp) && (discsFree(state, p) < 1 + bp.lvl || !retailHome(state, p, bp))) continue;
     if (!safeToSpend(p, bp.setup, state ? cardRunningCost(state, bp) : bp.opex, buffer, state || undefined)) continue;
     const s = state ? launchScore(state, p, bp, archetype)
                     : (bp.prod * price(pm, bp.ind) - bp.opex) / Math.max(1, bp.setup);
@@ -2367,7 +2526,7 @@ function claimIndustryBonus(state, p, ind, log) {
   addEP(p, INDUSTRY_DEBUT_EP, logMsg("Entered {0}", ind), state.quarter);
   if (log) log(logMsg("{0} enters {1} for the first time (+{2} EP).", p.name, ind, INDUSTRY_DEBUT_EP), p.id);
 }
-function doLaunch(state, p, bp, rng, log, manualFootprint) {
+function doLaunch(state, p, bp, rng, log, manualFootprint, branches) {
   const nPlots = SCALING[bp.ind] === "H" ? bp.lvl : 1;
   const footprint = manualFootprint || findFootprint(state.board, nPlots, rng, state, bp.ind, bp, p);
   if (!footprint || footprint.length !== nPlots) return false;
@@ -2382,8 +2541,10 @@ function doLaunch(state, p, bp, rng, log, manualFootprint) {
   /* One disc for the company, plus one for each branch a Retail will open. The
      whole chain is checked up front rather than opened as far as the discs reach,
      so "I can afford this" is one question with one answer. */
-  const needDiscs = 1 + (bp.ind === "RE" ? bp.lvl : 0);
-  if (discsFree(state, p) < needDiscs) return false;
+  const nBranches = branchesToLaunch(state, bp);
+  if (discsFree(state, p) < 1 + nBranches) return false;
+  const chain = nBranches ? planBranches(state, p, footprint, [], nBranches, branches) : [];
+  if (!chain) return false;
   p.cash -= bp.setup;
   const biz = newBusiness(bp, footprint, state.quarter, state);
   /* The ground comes with the company here, free. businessCanProduce checks
@@ -2391,7 +2552,7 @@ function doLaunch(state, p, bp, rng, log, manualFootprint) {
   if (isBeginner(state)) footprint.forEach((plot) => (state.board.owner[plot] = p.id));
   footprint.forEach((plot) => (state.board.occupiedBy[plot] = biz.id));
   p.businesses.push(biz);
-  placeBranches(state, p, biz, log);
+  openBranches(state, p, biz, chain, log);
   p.hand = p.hand.filter((x) => x !== bp);
   scoreCompanyOnCompletion(state, p, biz);
   onLaunch(state.pm, bp.ind, bp.deps.map((d) => d.ind));
@@ -2418,6 +2579,13 @@ function upgradeDirs(p, b) {
   const mine = upgradeScaling(p, b);
   return mine === usual ? [usual] : [mine, usual];
 }
+/* Why this card cannot be launched whatever the cash: the discs and the ground. */
+function launchBlockedReason(state, p, bp) {
+  const n = branchesToLaunch(state, bp);
+  if (discsFree(state, p) < 1 + n) return n ? logMsg("needs {0} free discs: one for the company, one for each branch", 1 + n) : logMsg("all {0} of your discs are committed", discsPerPlayer(state));
+  if (n && !retailHome(state, p, bp)) return logMsg("its branches need empty, owned plots in the districts next door");
+  return null;
+}
 /* Why an upgrade is refused, as a KEY AND ITS VALUES rather than a sentence.
    This runs in the engine, which has no t() - it is loaded into a bare sandbox
    on the server - so the words are chosen where the screen is drawn. */
@@ -2427,8 +2595,12 @@ function upgradeBlockedReason(state, p, b) {
   if (p.cash < bizSetup(b)) return logMsg("needs ${0}, you have ${1}", bizSetup(b), Math.round(p.cash));
   /* Blocked only when NO direction works: stacking always can, spreading needs an
      owned empty plot beside the building. */
-  const canGrow = upgradeDirs(p, b).some((d) => d === "V" || adjacentOwnedFreePlots(state.board, b.footprint).length > 0);
-  if (!canGrow) return logMsg("no owned, empty plot adjacent to it");
+  const canGrow = upgradeDirs(p, b).some((d) => d === "V" || wingPlots(state, p, b).length > 0);
+  if (!canGrow) return logMsg("no empty plot adjacent to it");
+  if (branchesToUpgrade(state, b)) {
+    if (discsFree(state, p) < 1) return logMsg("no disc left for its new branch");
+    if (!branchOptions(state.board, b.footprint, branchPlotsOf(state.board, b)).length) return logMsg("no empty, owned plot in a district next to the chain for its new branch");
+  }
   return null;
 }
 /* The same orthogonal rule as freeNeighbors, phrased for the whole footprint - this
@@ -2441,7 +2613,43 @@ function adjacentOwnedFreePlots(board, footprint) {
   }));
   return [...out];
 }
-function doUpgrade(state, p, b, rng, log, manualPlot, dir) {
+/* Everywhere a new wing may go. Empty ground beside the building, owned or not: on a plot
+   nobody owns the company stands CLOSED until somebody buys it. A White-Label Supplier's
+   Manufacturing may also take a space that has no plot. */
+function wingPlots(state, p, b) {
+  const board = state.board, out = new Set();
+  b.footprint.forEach((pk) => orthOf(board, pk).forEach((n) => {
+    if (!b.footprint.includes(n) && n in board.graph && plotFree(board, n)) out.add(n);
+  }));
+  if (bizInd(b) === "MA" && !isBeginner(state) && hasPersona(p, "product_mgr")) gapsBeside(board, b.footprint).forEach((g, k) => out.add(k));
+  return [...out];
+}
+/* Ground that lets the company trade at once: owned, or a space with no plot. */
+const wingOpens = (board, plot) => plot in board.owner || plotIsGap(board, plot);
+function bestWing(state, p, b) {
+  let best = null, bestScore = -Infinity;
+  for (const plot of wingPlots(state, p, b)) {
+    if (plotIsGap(state.board, plot) && !state.board.cellOf[plot]) {
+      const g = gapsBeside(state.board, b.footprint).get(plot);
+      state.board.cellOf[plot] = { r: g.r, c: g.c, pos: g.pos, tname: state.board.tiles[`${g.r},${g.c}`] };
+    }
+    const grown = { ...b, id: -1, level: b.level + 1, upgraded: true, footprint: [...b.footprint, plot] };
+    const score = sellableForBiz(state, p, grown) + hotelTrade(state, p, grown).total / 3 - (wingOpens(state.board, plot) ? 0 : 1000 + plotValue(state, plot));
+    if (score > bestScore) { bestScore = score; best = plot; }
+  }
+  return best;
+}
+/* THE PUBLIC HEALTH DIRECTOR'S HUB: an Upgrade action spent on a Logistic Hub instead. It
+   costs nothing but the action, and goes wherever a closing hub could. */
+function canOpenHub(state, p) {
+  return !isBeginner(state) && hasPersona(p, "preventive") && lhPlotOptions(state).length > 0;
+}
+function doOpenHub(state, p, plot, log) {
+  if (!canOpenHub(state, p) || !doPlaceLH(state, plot, null, log)) return false;
+  log(logMsg("{0} opens a Logistic Hub instead of upgrading.", p.name), p.id);
+  return true;
+}
+function doUpgrade(state, p, b, rng, log, manualPlot, dir, branches) {
   if (isBeginner(state)) return false;      // no UPGRADE in the teaching game
   if (b.upgraded) return false;
   if (p.cash < bizSetup(b)) return false;   // affordability only - safeToSpend is a bot heuristic
@@ -2450,12 +2658,16 @@ function doUpgrade(state, p, b, rng, log, manualPlot, dir) {
      here and not left to the picker. */
   const dirs = upgradeDirs(p, b);
   const grow = dirs.includes(dir) ? dir : dirs[0];
+  const nBranches = branchesToUpgrade(state, b);
+  if (nBranches && discsFree(state, p) < nBranches) return false;
+  const chain = nBranches ? planBranches(state, p, b.footprint, branchPlotsOf(state.board, b), nBranches, branches) : [];
+  if (!chain) return false;
   if (grow === "H") {
-    const newPlot = manualPlot || adjacentFreePlot(state.board, b.footprint, rng, state, b, p);
-    if (!newPlot || !(newPlot in state.board.owner) || !plotFree(state.board, newPlot)) return false;
-    // it has to actually touch the building, orthogonally - a manual plot arrives from
-    // the client online, so this cannot be left to the picker either
-    if (!orthOf(state.board, newPlot).some((n) => b.footprint.includes(n))) return false;
+    /* A manual plot arrives from the client online, so the rule is asked here and not left
+       to the picker: empty, and sharing an edge with the building. */
+    const newPlot = manualPlot || bestWing(state, p, b);
+    if (!newPlot || !wingPlots(state, p, b).includes(newPlot)) return false;
+    if (plotIsGap(state.board, newPlot)) claimGap(state.board, newPlot, gapsBeside(state.board, b.footprint).get(newPlot));
     p.cash -= bizSetup(b);
     ensureLevels(b)[newPlot] = 1;                // the new wing is one storey
     b.footprint.push(newPlot);
@@ -2473,13 +2685,10 @@ function doUpgrade(state, p, b, rng, log, manualPlot, dir) {
   }
   b.upgraded = true; b.level += 1;
   b.scored = false;
-  /* A level up is another shopfront. If there is no disc for it the company still
-     upgrades - the branch simply is not opened, and the owner can free a disc and
-     it will be opened at the next launch or upgrade. Kept below the two lines
-     above because audit_industries splices on them being adjacent. */
-  placeBranches(state, p, b, log);
+  openBranches(state, p, b, chain, log);
   scoreCompanyOnCompletion(state, p, b);
   log(logMsg("{0} upgrades {1} to level {2} for ${3} (cash: ${4}).", p.name, b.bp.name, b.level, bizSetup(b), Math.round(p.cash)), p.id);
+  if (!businessCanProduce(state, b)) log(logMsg("{0} stands closed until somebody buys the land under it.", b.bp.name), p.id);
   return true;
 }
 function doDraw(state, p, industry, log) {
@@ -2492,7 +2701,7 @@ function doDraw(state, p, industry, log) {
    server reads this file at boot, so if a deployment updates the client but not this
    file the two will disagree and the UI says so instead of silently playing by old
    rules. Change any rule, run the build, and this moves on its own. */
-const ENGINE_VERSION = "bbeb08b7";
+const ENGINE_VERSION = "e8581d56";
 /* Ground rent, per company LEVEL standing on a plot, paid to whoever owns it.
 
    It was $3 and is now $2. Rent and the supplier bill are charged separately, but the
@@ -2549,7 +2758,9 @@ function discsForGround(state, p) {
   return mine.filter((k) => !covered.has(k)).length;
 }
 function discsUsed(state, p) {
-  return discsForGround(state, p) + companySlotsUsed(p) + p.discsInBank;
+  /* A branch is a disc with a shop on it, on your own ground as much as on a rival's. */
+  const branches = Object.values(state.board.branches || {}).filter((b) => b.playerId === p.id).length;
+  return discsForGround(state, p) + companySlotsUsed(p) + branches + p.discsInBank;
 }
 const discsPerPlayer = (state) => (isBeginner(state) ? BEGINNER_DISCS : DISCS_PER_PLAYER);
 function discsFree(state, p) { return discsPerPlayer(state) - discsUsed(state, p); }
@@ -2638,6 +2849,7 @@ function runProduction(state, log) {
   for (const p of players) payHqRent(state, p, log);
   for (const p of players) {
     for (const b of activeBiz(p)) {
+      if (!businessCanProduce(state, b)) continue;      // closed: nothing in, nothing out
       /* Two bills now, not one payment split afterwards: what the suppliers are owed,
          and what the landlords are owed. */
       const supplierBill = bizPotBill(state, b);
@@ -2858,7 +3070,7 @@ function runB2B(state, log) {
        earning it, and paid in fractions of a dollar no table could hand over. */
     const recipients = [];
     state.players.forEach((p) => {
-      activeBiz(p).forEach((b) => { if (bizInd(b) === ind) recipients.push({ p, b }); });
+      openBiz(state, p).forEach((b) => { if (bizInd(b) === ind) recipients.push({ p, b }); });
       megacorpHQs(p).forEach((b) => { if (bizInd(b) === ind && businessCanProduce(state, b)) recipients.push({ p, b }); });
     });
     /* NOBODY TO PAY: THE MONEY IS WRITTEN OFF. It used to ride forward, and a pot
@@ -2883,7 +3095,7 @@ function runB2B(state, log) {
 function potRecipients(state, ind) {
   let n = 0, levels = 0;
   const count = (b) => { if (bizInd(b) === ind) { n++; levels += b.level; } };
-  state.players.forEach((p) => { activeBiz(p).forEach(count); megacorpHQs(p).forEach(count); });
+  state.players.forEach((p) => { openBiz(state, p).forEach(count); megacorpHQs(p).forEach(count); });
   return { n, levels };
 }
 
@@ -2910,7 +3122,7 @@ function doPlaceLH(state, a, b, log) {
 }
 function runClosing(state, log, rng) {
   const { quarter, demand } = state;
-  runConcessionErosion(state, log);
+  runConcessionErosion(state, log);   // already settled unless the quarter was sold unit by unit
   if (quarter === 4) unlockY2(demand);
   const firstPlayer = byId(state, state.turnOrder[0]);
   if (firstPlayer.isHuman) {
@@ -3410,7 +3622,16 @@ function findDistressedTargets(state) {
   for (const p of state.players) for (const b of p.businesses) if (b.distressed) out.push(b);
   return out;
 }
-function doRenovate(state, p, distressedBiz, bp, log) {
+/* A chain's branches came down when it failed, so opening a Retail shell again - bought
+   back as it stands, or renovated into Retail - is a launch: one branch per level, or not
+   at all. */
+function shellBranches(state, p, biz, n, picks) {
+  if (!n) return [];
+  if (discsFree(state, p) < n + (p.businesses.includes(biz) ? 0 : 1)) return null;
+  return planBranches(state, p, biz.footprint, [], n, picks);
+}
+const branchesToReclaim = (state, biz) => (bizInd(biz) === "RE" && !isBeginner(state) ? biz.level : 0);
+function doRenovate(state, p, distressedBiz, bp, log, branches) {
   if (isBeginner(state)) return false;      // nothing is bought back in the teaching game
   const cost = Math.floor(bp.setup / 2);
   if (p.cash < cost) return false;
@@ -3418,6 +3639,8 @@ function doRenovate(state, p, distressedBiz, bp, log) {
   if (!p.businesses.includes(distressedBiz) && !canLaunchMore(p)) return false;
   if (!p.businesses.includes(distressedBiz) && discsFree(state, p) <= 0) return false;
   if (p.businesses.includes(distressedBiz) && companySlotsUsed(p) >= companySlotsFor(p)) return false;
+  const chain = shellBranches(state, p, distressedBiz, branchesToLaunch(state, bp), branches);
+  if (!chain) return false;
   // A distressed structure still sits in its previous owner's ledger. Detach it there
   // first, otherwise the same business object ends up listed under both players.
   const prev = state.players.find((pl) => pl.businesses.includes(distressedBiz));
@@ -3451,6 +3674,7 @@ function doRenovate(state, p, distressedBiz, bp, log) {
   scoreCompanyOnCompletion(state, p, distressedBiz);
   p.hand = p.hand.filter((x) => x !== bp);
   p.businesses.push(distressedBiz);
+  openBranches(state, p, distressedBiz, chain, log);
   const from = prev && prev.id !== p.id ? ` (previously ${prev.name}'s)` : "";
   log(logMsg("{0} renovates a distressed structure{1} into {2} ({3} L{4}) (cash: ${5}).", p.name, from, bp.name, bp.ind, bp.lvl, Math.round(p.cash)), p.id);
   claimIndustryBonus(state, p, bp.ind, log);
@@ -3483,11 +3707,13 @@ function canReclaim(state, p, biz) {
   if (p.cash < reclaimCost(biz)) return false;
   if (!canLaunchMore(p)) return false;
   if (!p.businesses.includes(biz) && discsFree(state, p) <= 0) return false;
-  return true;
+  return !!shellBranches(state, p, biz, branchesToReclaim(state, biz));
 }
-function doReclaim(state, p, biz, log) {
+function doReclaim(state, p, biz, log, branches) {
   if (isBeginner(state)) return false;      // a failed company is gone for good here
   if (!canReclaim(state, p, biz)) return false;
+  const chain = shellBranches(state, p, biz, branchesToReclaim(state, biz), branches);
+  if (!chain) return false;
   const cost = reclaimCost(biz);
   const prev = state.players.find((pl) => pl.businesses.includes(biz));
   if (prev) prev.businesses = prev.businesses.filter((b) => b !== biz);
@@ -3513,10 +3739,7 @@ function doReclaim(state, p, biz, log) {
      company in that industry. That is a player's own portfolio broadening, not the
      company being paid for twice. */
   p.businesses.push(biz);
-  /* The shopfronts went when the chain failed; the new owner opens their own,
-     wherever suits them now, which is the point of the branches being placed
-     rather than abstract. */
-  placeBranches(state, p, biz, log);
+  openBranches(state, p, biz, chain, log);
   const from = prev && prev.id !== p.id ? ` (previously ${prev.name}'s)` : "";
   log(logMsg("{0} buys the distressed {1} ({2} L{3}) back from the bank{4} for ${5} (cash: ${6}).", p.name, biz.bp.name, bizInd(biz), biz.level, from, cost, Math.round(p.cash)), p.id);
   claimIndustryBonus(state, p, bizInd(biz), log);
@@ -3537,9 +3760,13 @@ function doSellPlot(state, p, plotKeyStr, log, solvency = false) {
 function cheapestOwnedPlot(state, p) {
   const owned = Object.entries(state.board.owner).filter(([k, v]) => v === p.id).map(([k]) => k);
   if (!owned.length) return null;
-  const ownBizPlots = new Set(activeBiz(p).flatMap((b) => b.footprint));
+  const ownBizPlots = new Set(activeBiz(p).flatMap((b) => [...b.footprint, ...branchPlotsOf(state.board, b)]));
   const spare = owned.filter((k) => !ownBizPlots.has(k));
-  const pool = spare.length ? spare : owned;
+  /* Never the ground under your own companies: it shuts them, so the bill that forced the
+     sale comes back next quarter with nothing earned against it. Empty ground goes first. */
+  const empty = spare.filter((k) => !(k in state.board.occupiedBy));
+  const pool = empty.length ? empty : spare;
+  if (!pool.length) return null;
   return pool.map((k) => [k, plotValue(state, k)]).sort((a, b) => a[1] - b[1])[0][0];
 }
 function doBuyPlot(state, p, plotKeyStr, log) {
@@ -3562,7 +3789,7 @@ function plotLabel(board, plotKeyStr) {
   return `${tname} ${c.pos} (${c.r},${c.c})`;
 }
 function businessCanProduce(state, b) {
-  return b.footprint.every((plot) => plot in state.board.owner);
+  return b.footprint.every((plot) => plot in state.board.owner || plotIsGap(state.board, plot));
 }
 function getBizTooltipInfo(state, biz) {
   // A distressed company sits in the bank: it stays in its former owner's array for
@@ -3949,7 +4176,8 @@ function botResolveOneAction(state, p, track, rng, log) {
       log(logMsg("{0} sells {1}: {2} has collapsed to ${3} and it was losing money (+${4}).", p.name, collapsed.bp.name, bizInd(collapsed), PRICE_MIN, got), p.id);
       return;
     }
-    const dead = activeBiz(p).find((b) => !businessCanProduce(state, b));
+    // closed companies are worth opening while there is a quarter left to trade in
+    const dead = state.quarter >= 3 && p.cash < 10 ? activeBiz(p).find((b) => !businessCanProduce(state, b)) : null;
     if (dead) { sellCompany(state, p, dead, false); log(logMsg("{0} sells {1} \u2014 it sits on land nobody owns and cannot produce.", p.name, dead.bp.name), p.id); return; }
     if (genuineNeed && p.discsInBank >= 3 && activeBiz(p).length) {
       // already carrying real debt just to keep the lights on - cut the worst offender loose
@@ -3970,7 +4198,7 @@ function botResolveOneAction(state, p, track, rng, log) {
       const b = stuck[0];
       const missing = b.footprint.filter((pk) => !(pk in state.board.owner));
       const cost = missing.reduce((s2, pk) => s2 + plotValue(state, pk), 0);
-      const worthIt = cost <= bizSetup(b) * 0.75 && p.cash >= cost && discsFree(state, p) >= missing.length;
+      const worthIt = cost <= bizSetup(b) && p.cash >= cost && discsFree(state, p) >= missing.length;
       if (worthIt) {
         let bought = 0;
         for (const pk of missing) if (doBuyPlot(state, p, pk, log)) bought++;
@@ -4016,12 +4244,35 @@ function botResolveOneAction(state, p, track, rng, log) {
     const growthValue = new Map();
     for (const b of activeBiz(p)) {
       if (b.upgraded || b.isHQ) continue;
+      if (branchesToUpgrade(state, b)) {
+        /* A chain grows onto ground in the district next door, so that is the plot to buy. */
+        if (branchOptions(state.board, b.footprint, branchPlotsOf(state.board, b)).length) continue;
+        for (const pk of unowned) {
+          if (!plotFree(state.board, pk) || !wouldCarryBranches(state, b.footprint, branchPlotsOf(state.board, b), 1, pk)) continue;
+          const worth = upgradeScore(state, p, b, pk);
+          if (worth > 0 && worth > (growthValue.get(pk) || 0)) growthValue.set(pk, worth);
+        }
+        continue;
+      }
       if (upgradeScaling(p, b) !== "H") continue;
-      if (adjacentOwnedFreePlots(state.board, b.footprint).length) continue;   // already able to grow
+      if (wingPlots(state, p, b).some((k) => wingOpens(state.board, k))) continue;   // already able to grow
       for (const pk of unowned) {
         if (!orthOf(state.board, pk).some((n) => b.footprint.includes(n))) continue;
         const worth = upgradeScore(state, p, b, pk);
         if (worth > 0 && worth > (growthValue.get(pk) || 0)) growthValue.set(pk, worth);
+      }
+    }
+    /* A Retail card in hand with nowhere to put its branches: the plot that gives it
+       somewhere is worth what the chain is worth. */
+    if (canLaunchMore(p)) for (const bp of p.hand) {
+      const n = branchesToLaunch(state, bp);
+      if (!n || p.cash < bp.setup || discsFree(state, p) < n + 2 || retailHome(state, p, bp)) continue;
+      const worth = launchScore(state, p, bp, p.archetype);
+      if (worth <= 0) continue;
+      const homes = Object.keys(state.board.graph).filter((k) => state.board.owner[k] === p.id && plotFree(state.board, k));
+      for (const pk of unowned) {
+        if (!plotFree(state.board, pk)) continue;
+        if (homes.some((h) => wouldCarryBranches(state, [h], [], n, pk)) && worth > (growthValue.get(pk) || 0)) growthValue.set(pk, worth);
       }
     }
     // a plot bought to grow a company is not a spare disc for long, so it may dip into
@@ -4121,7 +4372,11 @@ function botResolveOneAction(state, p, track, rng, log) {
       const gain = upgradeScore(state, p, b);   // endgame points, same scale as a build
       if (gain > bestGain) { bestGain = gain; upgradable = b; }
     }
-    if (upgradable && bestGain > 0) doUpgrade(state, p, upgradable, rng, log);
+    /* A Public Health Director weighs a hub against the best upgrade on the table: the
+       same score that aims the closing hub, where 10 is one company put on the network. */
+    const hub = !starved && canOpenHub(state, p) ? lhPlotOptions(state).map((k) => [k, lhPlacementScore(state, p, k)]).sort((a, c) => c[1] - a[1])[0] : null;
+    if (hub && hub[1] >= 6 && bestGain < 3) doOpenHub(state, p, hub[0], log);
+    else if (upgradable && bestGain > 0) doUpgrade(state, p, upgradable, rng, log);
     else {
       const openDecks = INDUSTRIES.filter((ind) => state.decks[ind] && state.decks[ind].length);
       if (openDecks.length) {
@@ -4730,18 +4985,27 @@ function computeEligiblePlots(board, selectMode, ctx) {
     const canPay = (k) => !ctx || plotValue(ctx.state, k) <= ctx.player.cash;
     return new Set(Object.keys(board.graph).filter((k) => plotBuyable(board, k) && canPay(k)));
   }
-  if (selectMode.kind === "lh") {
+  if (selectMode.kind === "lh" || selectMode.kind === "hub") {
     // pick one empty plot and that is the whole placement
     if (selectMode.selected.length >= 1) return new Set();
     return new Set(Object.keys(board.graph).filter((k) => lhPlaceable(board, k)));
+  }
+  if (selectMode.kind === "branch") {
+    // one branch at a time, each in a district next to what the chain covers by then
+    if (selectMode.selected.length >= selectMode.need) return new Set();
+    return new Set(branchOptions(board, selectMode.home, selectMode.standing, selectMode.selected));
   }
   if (selectMode.kind === "grow") {
     // the candidates were worked out when the picker opened; one pick and it is done
     return selectMode.selected.length ? new Set() : new Set(selectMode.options.map((o) => o.plot));
   }
-  const { selected, nPlots } = selectMode;
+  const { selected, nPlots } = selectMode, chain = selectMode.branches || 0;
+  if (chain && selected.length) {
+    return selected.length > chain ? new Set() : new Set(branchOptions(board, [selected[0]], [], selected.slice(1)));
+  }
   if (selected.length >= nPlots) return new Set();
-  const ownedFree = (k) => plotBuildable(board, k);
+  // a Retail home has to leave its branches somewhere to go
+  const ownedFree = (k) => plotBuildable(board, k) && (!chain || !ctx || wouldCarryBranches(ctx.state, [k], [], chain));
   if (!selected.length) return new Set(Object.keys(board.graph).filter(ownedFree));
   // a footprint grows orthogonally only - the same rule the engine enforces, so the
   // picker can never offer a plot the build would refuse
@@ -4749,6 +5013,9 @@ function computeEligiblePlots(board, selectMode, ctx) {
   selected.forEach((p) => orthOf(board, p).forEach((n) => { if (ownedFree(n) && !selected.includes(n)) opts.add(n); }));
   return opts;
 }
+
+/* How many clicks the picker is waiting for in all. */
+const picksNeeded = (pm) => (pm.kind === "launch" ? pm.nPlots + (pm.branches || 0) : pm.kind === "branch" ? pm.need : 1);
 
 /* ============================== BOARD GEOMETRY ==============================
    Absolute pixel layout. A "district tile" is the district body plus the road
@@ -5118,8 +5385,11 @@ function BoardView({ board, players, demand, quarter, selectedPlot, onSelectPlot
     for (let dc = 1; dc <= 4; dc++) {
       const tname = board.tiles[`${dr},${dc}`];
       if (!tname) continue;
-      for (const pos of TILES[tname]) {
+      for (const pos of ALL_POS) {
         const key = plotKey(dr, dc, pos);
+        // a space with no plot is drawn only once something stands there, or could
+        if (!TILES[tname].includes(pos) && !(key in board.occupiedBy) && !eligible.has(key)
+          && !(selectMode && selectMode.selected.includes(key))) continue;
         const r = plotRect(dr, dc, pos);
         layers.push(
           <PlotCell key={key} plotKeyStr={key} board={board} players={players} rect={r}
@@ -5177,11 +5447,15 @@ function PlotCell({ plotKeyStr, board, players, rect, selected, onSelect, eligib
       if (b) { fill = b.distressed ? "#b7b7ba" : IND_COLOR[b.bp.ind]; foundBiz = b; break; }
     }
   }
+  const branch = board.branches && board.branches[plotKeyStr];
+  if (branch) fill = IND_COLOR.RE;
+  const isGap = plotIsGap(board, plotKeyStr);
   if (chosen) fill = "#b5d9fd";
   else if (eligible) fill = "#e3effb";
   const ownerColor = ownerId !== undefined ? PLAYER_COLORS[ownerId] : null;
   const border = chosen || eligible ? "2px solid #2f9e55"
     : selected ? "2px solid #1d1f20"
+    : isGap ? "1px dashed rgba(29,31,32,0.6)"
     : "1px solid rgba(29,31,32,0.6)";
   /* Storeys on THIS plot - not the company's level, and not its industry's habit. A
      level-3 company spread over two plots has a two-storey wing and a one-storey one;
@@ -5201,7 +5475,7 @@ function PlotCell({ plotKeyStr, board, players, rect, selected, onSelect, eligib
       onMouseLeave={() => { if (foundBiz && onHoverBiz) onHoverBiz(null); }}
       className="cursor-pointer"
       data-eligible={eligible && !chosen ? "1" : undefined}
-      title={`$${plotValue({ board }, plotKeyStr)} plot value${isHub ? " \u00b7 Logistic Hub" : hasLH ? " \u00b7 adjacent to a Logistic Hub" : ""}`}
+      title={isGap ? t("A space with no plot: no owner, no rent") : `$${plotValue({ board }, plotKeyStr)} plot value${isHub ? " \u00b7 Logistic Hub" : hasLH ? " \u00b7 adjacent to a Logistic Hub" : ""}`}
       style={{
         position: "absolute", left: rect.x, top: rect.y, width: rect.w, height: rect.h,
         backgroundColor: fill, border, borderRadius: 2, zIndex: 3,
@@ -5211,6 +5485,15 @@ function PlotCell({ plotKeyStr, board, players, rect, selected, onSelect, eligib
       {ownerColor && (
         <span style={{ position: "absolute", inset: 2, borderRadius: "50%", boxSizing: "border-box",
           border: `3px solid ${ownerColor}`, backgroundColor: foundBiz ? "transparent" : ownerColor + "38", pointerEvents: "none" }} />
+      )}
+      {branch && (
+        <span title={t("Retail branch")} style={{ position: "absolute", inset: 5, borderRadius: 2, pointerEvents: "none",
+          backgroundColor: PLAYER_COLORS[branch.playerId], border: "1px solid #ffffff" }} />
+      )}
+      {foundBiz && !foundBiz.distressed && !foundBiz.isHQ && !foundBiz.footprint.every((k) => k in board.owner || plotIsGap(board, k)) && (
+        <span title={t("Closed: nobody owns the land under it")} style={{ position: "absolute", inset: 0,
+          display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: 13, fontWeight: 800, color: "#1d1f20", pointerEvents: "none" }}>&times;</span>
       )}
       {foundBiz && foundBiz.distressed && (
         <span title={t("Distressed - unowned")} style={{ position: "absolute", inset: 0,
@@ -5533,8 +5816,9 @@ function growthFor(player, bp) {
 const growthTitle = ({ dir, flipped }, ind) => SCALING_BLURB[dir]
   + (flipped ? ` Your persona flips ${IND_NAME[ind]}'s usual habit.` : "");
 
-/* Where an upgrade can go, as the player should be asked. Spreading: any owned, empty
-   plot touching the building - the engine's own rule. Stacking: any plot of the
+/* Where an upgrade can go, as the player should be asked. Spreading: any empty plot
+   touching the building - the engine's own rule; on one nobody owns the company stands
+   closed until somebody buys it. Stacking: any plot of the
    footprint the player owns, because rent for every storey goes to the plot's owner, so
    which wing carries the extra floors is money. The engine used to take the first of
    these silently - doUpgrade has accepted a chosen plot all along and the online act
@@ -5542,7 +5826,8 @@ const growthTitle = ({ dir, flipped }, ind) => SCALING_BLURB[dir]
 function growOptions(state, p, b) {
   const out = [];
   for (const dir of upgradeDirs(p, b)) {
-    if (dir === "H") adjacentOwnedFreePlots(state.board, b.footprint).forEach((plot) => out.push({ plot, dir }));
+    if (dir === "H") wingPlots(state, p, b).map((plot) => ({ plot, dir, closed: !wingOpens(state.board, plot) }))
+      .sort((x, y) => x.closed - y.closed).forEach((o) => out.push(o));
     /* Every plot the building stands on, the player's own first. Only the owned ones
        used to be offered, but a company may stand on land it rents, and the engine
        stacks there happily (the rent for the new storey going to the landlord). A
@@ -5683,7 +5968,7 @@ function LiquidationPanel({ state, human, log, onContinue }) {
   );
 }
 
-function ActionPanel({ state, human, rng, log, onDone, onStartLaunch, onStartBuy, onStartGrow, guardSpend }) {
+function ActionPanel({ state, human, rng, log, onDone, onStartLaunch, onStartBuy, onStartGrow, onStartBranch, onStartHub, guardSpend }) {
   const entry = state.pendingHumanAction;
   const [mode, setMode] = useState(null);
   useEffect(() => { setMode(null); }, [entry?.track, entry?.actionsRemaining]);
@@ -5763,14 +6048,16 @@ function ActionPanel({ state, human, rng, log, onDone, onStartLaunch, onStartBuy
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
             {human.hand.map((bp, i) => (
-              <BPCard key={i} state={state} bp={bp} player={human} disabled={!canLaunchMore(human) || human.cash < bp.setup || discsFree(state, human) <= 0} onClick={() => onStartLaunch(bp)} small />
+              <BPCard key={i} state={state} bp={bp} player={human} disabled={!canLaunchMore(human) || human.cash < bp.setup || !!launchBlockedReason(state, human, bp)} onClick={() => onStartLaunch(bp)} small />
             ))}
             {!human.hand.length && <span className="text-xs text-gray-500 italic">{t("Hand is empty.")}</span>}
           </div>
           {(() => {
             const why = !canLaunchMore(human) ? t("all {0} of your company slots are taken (a Megacorp HQ holds one)", companySlotsFor(human))
               : discsFree(state, human) <= 0 ? t("all {0} of your discs are committed", discsPerPlayer(state)) : null;
-            return why ? <div className="text-[9px]" style={{ color: "#b3261a" }}>{t("Can't launch: {0}.", why)}</div> : null;
+            if (why) return <div className="text-[9px]" style={{ color: "#b3261a" }}>{t("Can't launch: {0}.", why)}</div>;
+            return human.hand.filter((bp) => bp.ind === "RE" && human.cash >= bp.setup && launchBlockedReason(state, human, bp)).map((bp, i) => (
+              <div key={i} className="text-[9px]" style={{ color: "#b3261a" }}>{t(bp.name)}: {msgText(launchBlockedReason(state, human, bp))}</div>));
           })()}
           <div className="text-[9px] text-gray-500">{t("Pick a BP, then click its plot(s) on the board — owned, unoccupied plots only. Horizontal industries at level 2+ need a connected cluster.")}</div>
           <button onClick={() => setMode(null)} className="text-[10px] text-gray-500 underline">{t("back")}</button>
@@ -5803,13 +6090,17 @@ function ActionPanel({ state, human, rng, log, onDone, onStartLaunch, onStartBuy
                   <div className="flex flex-wrap gap-1.5">
                     {/* take it over exactly as it stands, keeping its Blueprint and level */}
                     <button disabled={!canReclaim(state, human, db)}
-                      onClick={() => guardSpend(reclaimCost(db), bizPotBill(state, db), t("Buying back {0}", t(db.bp.name)), () => { if (NET) return NET.send("act", { type: "reclaim", bizId: db.id }); doReclaim(state, human, db, log); finish(); })}
+                      onClick={() => guardSpend(reclaimCost(db), bizPotBill(state, db), t("Buying back {0}", t(db.bp.name)), () => { const n = branchesToReclaim(state, db);
+                        if (n) return onStartBranch({ home: db.footprint, standing: [], need: n, name: t(db.bp.name), act: { type: "reclaim", bizId: db.id } });
+                        if (NET) return NET.send("act", { type: "reclaim", bizId: db.id }); doReclaim(state, human, db, log); finish(); })}
                       className="text-[10px] px-2 py-1 rounded disabled:opacity-30"
                       style={{ backgroundColor: "#e9f0f6", border: `1px solid ${IND_COLOR[db.bp.ind]}`, color: "#1d1f20" }}>
                       {t("Buy as-is:")} {t(db.bp.name)} <span style={{ color: "#416180" }}>${reclaimCost(db)}</span>
                     </button>
                     {bps.map((bp, i) => (
-                      <button key={i} onClick={() => guardSpend(Math.floor(bp.setup / 2), cardPotBill(state, bp), t("Renovating into {0}", t(bp.name)), () => { if (NET) return NET.send("act", { type: "renovate", bizId: db.id, index: human.hand.indexOf(bp) }); doRenovate(state, human, db, bp, log); finish(); })} className="text-[10px] px-2 py-1 rounded" style={{ backgroundColor: "#f5f5f8", border: `1px solid ${IND_COLOR[bp.ind]}55`, color: "#1d1f20" }}>
+                      <button key={i} disabled={!shellBranches(state, human, db, branchesToLaunch(state, bp))} onClick={() => guardSpend(Math.floor(bp.setup / 2), cardPotBill(state, bp), t("Renovating into {0}", t(bp.name)), () => { const n = branchesToLaunch(state, bp);
+                        if (n) { if (shellBranches(state, human, db, n)) onStartBranch({ home: db.footprint, standing: [], need: n, name: t(bp.name), act: { type: "renovate", bizId: db.id, index: human.hand.indexOf(bp) } }); return; }
+                        if (NET) return NET.send("act", { type: "renovate", bizId: db.id, index: human.hand.indexOf(bp) }); doRenovate(state, human, db, bp, log); finish(); })} className="text-[10px] px-2 py-1 rounded" style={{ backgroundColor: "#f5f5f8", border: `1px solid ${IND_COLOR[bp.ind]}55`, color: "#1d1f20" }}>
                         {t("Renovate into")} {t(bp.name)} <span style={{ color: "#1f6f9c" }}>${Math.floor(bp.setup / 2)}</span>
                       </button>
                     ))}
@@ -5891,8 +6182,12 @@ function ActionPanel({ state, human, rng, log, onDone, onStartLaunch, onStartBuy
                       /* More than one place the new wing or storey could go: ask, the
                          same as launching does. One or none: the engine's answer is the
                          only answer, so take it without the ceremony. */
+                      if (branchesToUpgrade(state, b)) {
+                        return guardSpend(bizSetup(b), bizPotBill(state, { ...b, upgraded: true, level: b.level + 1 }) - bizPotBill(state, b), t("Upgrading {0}", t(b.bp.name)),
+                          () => onStartBranch({ home: b.footprint, standing: branchPlotsOf(state.board, b), need: 1, name: t(b.bp.name), act: { type: "upgrade", bizId: b.id } }));
+                      }
                       const opts = growOptions(state, human, b);
-                      if (opts.length > 1) return onStartGrow(b, opts);
+                      if (opts.length > 1 || (opts[0] && opts[0].closed)) return onStartGrow(b, opts);
                       const one = opts[0] || {};
                       guardSpend(bizSetup(b), bizPotBill(state, { ...b, upgraded: true, level: b.level + 1 }) - bizPotBill(state, b), t("Upgrading {0}", t(b.bp.name)), () => {
                         if (NET) return NET.send("act", { type: "upgrade", bizId: b.id, plot: one.plot, dir: one.dir });
@@ -5908,6 +6203,11 @@ function ActionPanel({ state, human, rng, log, onDone, onStartLaunch, onStartBuy
               );
             }) : <span className="text-[10px] text-gray-600 italic">{t("Nothing eligible to upgrade.")}</span>}
           </div>
+          {canOpenHub(state, human) && (
+            <button onClick={onStartHub} className="text-[10px] px-2 py-1 rounded" style={{ backgroundColor: "#e9f0f6", border: `1px solid ${IND_COLOR.HC}`, color: "#1d1f20" }}>
+              {t("Open a Logistic Hub instead (free)")}
+            </button>
+          )}
           <button onClick={() => setMode(null)} className="text-[10px] text-gray-500 underline">{t("back")}</button>
         </div>
       )}
@@ -6647,7 +6947,7 @@ function GameScreens({ online }) {
 
   function handleStartLaunch(bp) {
     const nPlots = SCALING[bp.ind] === "H" ? bp.lvl : 1;
-    setPickMode({ kind: "launch", bp, nPlots, selected: [] });
+    setPickMode({ kind: "launch", bp, nPlots, branches: branchesToLaunch(state, bp), selected: [] });
   }
   function handleStartBuy() {
     setPickMode({ kind: "buy", selected: [] });
@@ -6667,13 +6967,17 @@ function GameScreens({ online }) {
     if (cash >= bill) return go();
     setRiskyConfirm({ what, cash, bill, go });
   }
+  function handleStartBranch(opts) { setPickMode({ kind: "branch", selected: [], ...opts }); }
+  function handleStartHub() { setPickMode({ kind: "hub", selected: [] }); }
   function handleStartGrow(b, options) {
     setPickMode({ kind: "grow", biz: b, options, selected: [] });
   }
   function doConfirmPick() {
     if (!state || !pickMode) return;
     if (NET) {
-      if (pickMode.kind === "launch") NET.send("act", { type: "launch", index: human.hand.indexOf(pickMode.bp), footprint: pickMode.selected });
+      if (pickMode.kind === "launch") NET.send("act", { type: "launch", index: human.hand.indexOf(pickMode.bp), footprint: pickMode.selected.slice(0, pickMode.nPlots), branches: pickMode.branches ? pickMode.selected.slice(pickMode.nPlots) : undefined });
+      else if (pickMode.kind === "branch") NET.send("act", { ...pickMode.act, branches: pickMode.selected });
+      else if (pickMode.kind === "hub") NET.send("act", { type: "openHub", plot: pickMode.selected[0] });
       else if (pickMode.kind === "buy") NET.send("act", { type: "buyPlot", plot: pickMode.selected[0] });
       else if (pickMode.kind === "grow") {
         const pick = pickMode.options.find((o) => o.plot === pickMode.selected[0]) || {};
@@ -6683,8 +6987,16 @@ function GameScreens({ online }) {
       return;
     }
     if (pickMode.kind === "launch") {
-      const ok = doLaunch(state, human, pickMode.bp, rngRef.current, log, pickMode.selected);
+      const ok = doLaunch(state, human, pickMode.bp, rngRef.current, log, pickMode.selected.slice(0, pickMode.nPlots), pickMode.branches ? pickMode.selected.slice(pickMode.nPlots) : undefined);
       if (!ok) log(logMsg("Couldn't launch {0} on that selection.", t(pickMode.bp.name)), human.id);
+    } else if (pickMode.kind === "branch") {
+      const { act, selected } = pickMode, biz = act.type === "upgrade" ? human.businesses.find((b) => b.id === act.bizId) : findDistressedTargets(state).find((b) => b.id === act.bizId);
+      const ok = act.type === "upgrade" ? doUpgrade(state, human, biz, rngRef.current, log, undefined, undefined, selected)
+        : act.type === "reclaim" ? doReclaim(state, human, biz, log, selected)
+        : doRenovate(state, human, biz, human.hand[act.index], log, selected);
+      if (!ok) log(logMsg("Couldn't open a branch there."), human.id);
+    } else if (pickMode.kind === "hub") {
+      doOpenHub(state, human, pickMode.selected[0], log);
     } else if (pickMode.kind === "buy") {
       const ok = doBuyPlot(state, human, pickMode.selected[0], log);
       if (!ok) log(logMsg("Couldn't buy that plot."), human.id);
@@ -6787,7 +7099,7 @@ function GameScreens({ online }) {
     // how deep into a row this company may sell - see deliveryColumnCap
     cap: deliveryColumnCap(state, deliveringBiz, human),
     // a Public Health Director's units sold at or above this column index pay $1 less
-    discountFrom: bizInd(deliveringBiz) === "HC" && hasPersona(human, "preventive") ? deliveringBiz.level : null,
+    discountFrom: bizInd(deliveringBiz) === "HC" && readsWholeRow(state, human) ? deliveringBiz.level : null,
     crossActive: bizInd(deliveringBiz) === "MA" && (state.crossSellRemaining[deliveringBiz.id] || 0) > 0,
     crossHome: bizInd(deliveringBiz) === "MA" ? footprintDistricts(state.board, deliveringBiz.footprint) : new Set(),
     // the icons this company has already sold into this quarter - the only ones the grid dims
@@ -6951,7 +7263,10 @@ function GameScreens({ online }) {
             {isHumanResolving && pickMode && (
               <div className="rounded-lg p-3" style={{ backgroundColor: "#eef6ff", border: "1px solid #749dc4" }}>
                 <div className="text-xs font-bold mb-1" style={{ color: "#2c455d" }}>
-                  {pickMode.kind === "launch"
+                  {pickMode.kind === "branch" || (pickMode.branches && pickMode.selected.length)
+                    ? t("{0}: choose where its branches open — {1}/{2}", pickMode.name || t(pickMode.bp.name), pickMode.selected.length - (pickMode.nPlots || 0), pickMode.need || pickMode.branches)
+                    : pickMode.kind === "hub" ? t("Opening a Logistic Hub — {0}/1 plot", pickMode.selected.length)
+                    : pickMode.kind === "launch"
                     ? t("Placing {0} — select {1}/{2} plot(s)", t(pickMode.bp.name), pickMode.selected.length, pickMode.nPlots)
                     : pickMode.kind === "grow" ? (() => {
                         const dirs = new Set(pickMode.options.map((o) => o.dir));
@@ -6963,15 +7278,17 @@ function GameScreens({ online }) {
                 </div>
                 <div className="text-[10px] text-gray-400 mb-2">
                   {t("Click highlighted plots on the board above.")}
+                  {(pickMode.kind === "branch" || pickMode.branches > 0) && t(" Each branch takes one disc and stands on an empty plot somebody owns, in a district next to the chain. On a rival's plot it pays rent.")}
+                  {pickMode.kind === "grow" && pickMode.options.some((o) => o.closed) && t(" On a plot nobody owns the company stands closed - no bills, no income - until somebody buys the land.")}
                   {pickMode.kind === "launch" && pickMode.nPlots > 1 &&
                     t(" Plots must share an edge — corners do not count.")}
                   {pickMode.kind === "grow" && t(" A plot beside the building takes a new wing, which can sell into that plot's district; a plot under it takes a new storey, and rent for every storey goes to that plot's owner.")}
                 </div>
-                {pickMode.kind !== "grow" && computeEligiblePlots(state.board, pickMode, { state, player: human }).size === 0 && pickMode.selected.length < (pickMode.kind === "buy" ? 1 : pickMode.nPlots) && (
+                {pickMode.kind !== "grow" && computeEligiblePlots(state.board, pickMode, { state, player: human }).size === 0 && pickMode.selected.length < picksNeeded(pickMode) && (
                   <div className="text-[10px] text-red-400 mb-2">{t("No more eligible adjacent plots — this cluster can't be completed here. Cancel and try elsewhere, or buy more land first.")}</div>
                 )}
                 <div className="flex gap-2">
-                  <button onClick={handleConfirmPick} disabled={pickMode.selected.length < (pickMode.kind === "launch" ? pickMode.nPlots : 1)}
+                  <button onClick={handleConfirmPick} disabled={pickMode.selected.length < picksNeeded(pickMode)}
                     className="text-xs font-bold px-3 py-1.5 rounded disabled:opacity-30" style={{ backgroundColor: "#5980a6", color: "#ffffff" }}>{t("Confirm")}</button>
                   <button onClick={handleCancelPick} className="text-xs font-semibold px-3 py-1.5 rounded" style={{ backgroundColor: "#ececef", color: "#1d1f20" }}>{t("Cancel")}</button>
                 </div>
@@ -7004,7 +7321,7 @@ function GameScreens({ online }) {
                 that panel's own finish(), so unmounting it would leave the callback firing
                 into a component that no longer exists. Pressing another action simply
                 replaces the warning with the one for that action. */}
-            {isHumanResolving && !pickMode && <ActionPanel state={state} human={human} rng={rngRef.current} log={log} onDone={handleResolutionDone} onStartLaunch={handleStartLaunch} onStartGrow={handleStartGrow} onStartBuy={handleStartBuy} guardSpend={guardSpend} />}
+            {isHumanResolving && !pickMode && <ActionPanel state={state} human={human} rng={rngRef.current} log={log} onDone={handleResolutionDone} onStartLaunch={handleStartLaunch} onStartGrow={handleStartGrow} onStartBranch={handleStartBranch} onStartHub={handleStartHub} onStartBuy={handleStartBuy} guardSpend={guardSpend} />}
             {scConcession && (
               <div className="rounded-lg p-3" style={{ backgroundColor: "#eef6ff", border: "1px solid #749dc4" }}>
                 <div className="text-xs font-bold mb-1" style={{ color: "#2c455d" }}>
@@ -7241,7 +7558,7 @@ function GameScreens({ online }) {
                     <Chip color={IND_COLOR[PERSONAS[human.persona].ind]}>{PERSONAS[human.persona].ind}</Chip>
                     <span className="text-xs font-bold text-gray-100">{t(PERSONAS[human.persona].name)}</span>
                   </div>
-                  <div className="text-[10px] text-gray-400 leading-snug">{t(PERSONAS[human.persona].blurb)}</div>
+                  <div className="text-[10px] text-gray-400 leading-snug">{t(personaBlurb(state, human.persona))}</div>
                 </div>
               )}
 
@@ -7416,7 +7733,7 @@ function GameScreens({ online }) {
                             <span className="pu-loan" title={t("Loan discs - 5 EP each at game end")}>{t("({0} loan)", p.discsInBank)}</span>
                           )}
                           {p.persona && PERSONAS[p.persona] && (
-                            <small style={{ color: inkOf(IND_COLOR[PERSONAS[p.persona].ind]) }} title={t(PERSONAS[p.persona].blurb)}>{t(PERSONAS[p.persona].name)}</small>
+                            <small style={{ color: inkOf(IND_COLOR[PERSONAS[p.persona].ind]) }} title={t(personaBlurb(state, p.persona))}>{t(PERSONAS[p.persona].name)}</small>
                           )}
                         </div>
                         <div className="pu-stat"><b>${Math.round(p.cash)}</b><i>{t("Cash")}</i></div>
@@ -7821,7 +8138,7 @@ function DraftScreen({ state, log, onDone, seatId, host, onKick, spectator }) {
               <Chip color={IND_COLOR[PERSONAS[human.persona].ind]}>{PERSONAS[human.persona].ind}</Chip>
               <span className="text-sm font-bold text-white">{t("You are the")} {t(PERSONAS[human.persona].name)}</span>
             </div>
-            <div className="text-[11px] text-gray-300 leading-snug">{t(PERSONAS[human.persona].blurb)}</div>
+            <div className="text-[11px] text-gray-300 leading-snug">{t(personaBlurb(state, human.persona))}</div>
             <div className="text-[10px] mt-1.5" style={{ color: inkOf(IND_COLOR[PERSONAS[human.persona].ind]) }}>
               {t("Worth weighing as you draft — but the {0} EP for entering each industry still rewards breadth.", INDUSTRY_DEBUT_EP)}
             </div>
@@ -7835,7 +8152,7 @@ function DraftScreen({ state, log, onDone, seatId, host, onKick, spectator }) {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {state.players.filter((p) => p.persona && p.id !== human.id).map((p) => (
-                <div key={p.id} className="rounded px-2 py-1" title={t(PERSONAS[p.persona].blurb)}
+                <div key={p.id} className="rounded px-2 py-1" title={t(personaBlurb(state, p.persona))}
                   style={{ backgroundColor: "#f5f5f8", border: `1px solid ${IND_COLOR[PERSONAS[p.persona].ind]}55` }}>
                   <span className="text-[10px] text-gray-400">{p.name}: </span>
                   <span className="text-[10px] font-bold" style={{ color: inkOf(IND_COLOR[PERSONAS[p.persona].ind]) }}>

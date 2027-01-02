@@ -36,6 +36,18 @@ const quiet = () => {};
 
 /* A table with the first player holding one company of `ind`, placed on ground we
    choose so we know exactly which plots touch it. */
+/* Retail has to open a branch per level as it launches, so it needs an empty owned plot in
+   the districts next door before it can stand up at all. */
+function groundForBranches(st, me, home, n) {
+  const c0 = st.board.cellOf[home], seen = [];
+  for (const k of Object.keys(st.board.graph)) {
+    if (seen.length >= n) return;
+    const c = st.board.cellOf[k], d = `${c.r},${c.c}`;
+    if (k in st.board.owner || k in st.board.occupiedBy || (st.board.lhPlots || []).includes(k)) continue;
+    if (Math.abs(c.r - c0.r) + Math.abs(c.c - c0.c) !== 1 || seen.includes(d)) continue;
+    st.board.owner[k] = me.id; seen.push(d);
+  }
+}
 function tableWith(ind, seed = 3) {
   const st = E.initGame(2, seed, ["Seat"], undefined, true, undefined);
   st.players.forEach((p) => { p.isHuman = false; });
@@ -48,6 +60,7 @@ function tableWith(ind, seed = 3) {
     E.plotFree(st.board, k) && !(k in st.board.owner)
     && E.orthOf(st.board, k).some((n) => E.plotFree(st.board, n) && !(n in st.board.owner)));
   st.board.owner[spot] = first.id;
+  if (ind === "RE") groundForBranches(st, first, spot, 1);
   const built = E.doLaunch(st, first, bp, E.mulberry32(seed + 1), quiet, [spot]);
   return { st, first, spot, built };
 }

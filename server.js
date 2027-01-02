@@ -37,7 +37,7 @@ function loadEngine() {
       consumePlanningTurn, advanceResolution, humanCompleteResolutionAction, humanLiquidationDone,
       finishDelivery, finishQuarterAfterLH, finishQuarterAfterRepay, doPlaceLH, skipDelivery,
       humanDeliver, doRepayLoan, doLoan, doBuyPlot, doSellPlot, doSellBP, doSellCompany,
-      doLaunch, doRenovate, doDraw, doUpgrade, claimMegacorp, doReposition, byId, activeBiz, repairBizIds,
+      doLaunch, doRenovate, doDraw, doUpgrade, doOpenHub, claimMegacorp, doReposition, byId, activeBiz, repairBizIds,
       eligibleSlotsFor, findDistressedTargets, renovationEligible, plotValue, discsFree,
       canLaunchMore, INDUSTRIES, LOAN_REPAY_RATE, SCALING, epTotal, canGoPublic, doReclaim, canReclaim,
       botResolveOneAction, botRepayLoans, botBuyEP, doBuyEP, epPrice,
@@ -375,18 +375,19 @@ function applyAction(room, seat, action, data) {
       else if (t === "sellPlot") ok = E.doSellPlot(st, p, d.plot, lg);
       else if (t === "sellBP") { const bp = p.hand[d.index]; ok = !!bp && (E.doSellBP(st, p, bp, lg), true); }
       else if (t === "sellCompany") { const b = p.businesses.find((x) => x.id === d.bizId); ok = !!b && (E.doSellCompany(st, p, b, lg), true); }
-      else if (t === "launch") { const bp = p.hand[d.index]; ok = !!bp && E.doLaunch(st, p, bp, rng, lg, d.footprint); }
+      else if (t === "launch") { const bp = p.hand[d.index]; ok = !!bp && E.doLaunch(st, p, bp, rng, lg, d.footprint, d.branches); }
       else if (t === "reclaim") {
         const target = E.findDistressedTargets(st).find((x) => x.id === d.bizId);
-        ok = !!target && E.doReclaim(st, p, target, lg);
+        ok = !!target && E.doReclaim(st, p, target, lg, d.branches);
       }
       else if (t === "renovate") {
         const target = E.findDistressedTargets(st).find((x) => x.id === d.bizId);
         const bp = p.hand[d.index];
-        ok = !!target && !!bp && E.doRenovate(st, p, target, bp, lg);
+        ok = !!target && !!bp && E.doRenovate(st, p, target, bp, lg, d.branches);
       }
       else if (t === "research") ok = E.doDraw(st, p, d.ind, lg);
-      else if (t === "upgrade") { const b = p.businesses.find((x) => x.id === d.bizId); ok = !!b && E.doUpgrade(st, p, b, rng, lg, d.plot, d.dir); }
+      else if (t === "upgrade") { const b = p.businesses.find((x) => x.id === d.bizId); ok = !!b && E.doUpgrade(st, p, b, rng, lg, d.plot, d.dir, d.branches); }
+      else if (t === "openHub") ok = E.doOpenHub(st, p, d.plot, lg);
       else if (t === "megacorp") {
         if (!E.canGoPublic(st, p)) return { error: "You cannot go public: no Megacorp tile matches your companies." };
         const hq = p.businesses.find((x) => x.id === d.hqId); ok = E.claimMegacorp(st, p, lg, hq);

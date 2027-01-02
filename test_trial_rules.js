@@ -26,7 +26,7 @@ function loadEngine() {
     box.exports = { initGame, BP_DATA, byId, activeBiz, mulberry32, doLaunch, doUpgrade, levelsOn, newBusiness,
       SCALING, runProduction, runBandRevenue, bandRevenue, bandFor, BAND_TABLE, BASE_PRICE, orthOf, plotValue,
       plotRentRate, tierTable, tierFor, bizPotBill, potShares, bizGroundRent, quarterBill, trialOn, cardPotBill,
-      latticeKeyForCell, advanceDraft, startPlanning, advancePlanning, epTotal, placeBranches, VARIANTS,
+      latticeKeyForCell, advanceDraft, startPlanning, advancePlanning, epTotal, planBranches, VARIANTS,
       normaliseVariants, INDUSTRIES, RENT_PER_LEVEL, price, hqRentDue, OPEX_TIER, OPEX_TIER_LABEL, supplierBill,
       supplierShares, upgradeAddedBill };
   `, sandbox);
@@ -283,7 +283,7 @@ section("A stacking company pays one landlord for every floor");
   const tenant = E.byId(st, 0), A = st.players[1];
   const plot = connectedRun(st, 1)[0];
   st.board.owner[plot] = A.id;
-  const bp = E.BP_DATA.find((x) => E.SCALING[x.ind] === "V" && x.lvl === 2);
+  const bp = E.BP_DATA.find((x) => x.ind === "HO" && x.lvl === 2);
   tenant.hand = [bp]; tenant.cash = 500;
   E.doLaunch(st, tenant, bp, E.mulberry32(1), quiet, [plot]);
   setRoad(st, plot, 9);                            // + $3 for the company itself = $12 at least

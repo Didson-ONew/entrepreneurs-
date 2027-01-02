@@ -46,10 +46,10 @@ export const RULEBOOK_PT = [
   },
   {
     "id": "trial",
-    "title": "Regras de teste: a folha de playtest de 23 de novembro de 2026",
+    "title": "Regras de teste: a folha de playtest de 1 de janeiro de 2027",
     "blocks": [
       {
-        "p": "Três regras estão sendo testadas por cima deste manual, e as cartas de Projeto impressas para o playtest trazem os números delas. O jogo online joga com elas. Todo o resto vale como está escrito nos capítulos seguintes. Onde um capítulo adiante falar de OPEX, da tabela de faixas ou de $2 de aluguel por nível, leia este capítulo no lugar - ou ligue a variante 'Contas e receita como impressas na v23' para jogar o manual como ele está."
+        "p": "Quatro regras estão sendo testadas por cima deste manual, e as cartas de Projeto impressas para o playtest trazem os números delas. O jogo online joga com elas. Todo o resto vale como está escrito nos capítulos seguintes. Onde um capítulo adiante falar de OPEX, da tabela de faixas ou de $2 de aluguel por nível, leia este capítulo no lugar - ou ligue a variante 'Contas e receita como impressas na v23' para jogar o manual como ele está."
       },
       {
         "h": "1. Pagar: um total redondo, que dobra a cada nível"
@@ -449,6 +449,34 @@ export const RULEBOOK_PT = [
         "p": "Um andar é um nível de empresa que está no lote. Uma empresa que empilha (Varejo, Hotelaria, Saúde) tem todos os níveis em um lote; uma empresa que se espalha (Serviços Públicos, Manufatura, Tecnologia) tem um em cada lote. Uma filial de Varejo é um andar, e a sede de uma Megacorporação mantém seus andares. Nada é devido na sua própria terra."
       },
       {
+        "h": "4. Habilidades: o que cada setor faz com a cidade"
+      },
+      {
+        "p": "Toda empresa conta os ícones do próprio distrito. Além disso:"
+      },
+      {
+        "ul": [
+          "Serviços Públicos: um bloco de distritos tão largo quanto o nível dela.",
+          "Varejo: mais um distrito para cada filial, e uma filial para cada nível. Veja 'Filiais do Varejo'.",
+          "Saúde: um distrito com centro logístico para cada nível, sem encostar em nenhum. Uma empresa de Nível 4 alcança cinco distritos.",
+          "Manufatura: até o nível dela em ícones das linhas de outros setores no distrito onde está. As faixas dela podem ser conferidas contra o preço de um desses setores.",
+          "Tecnologia: um ícone para cada empresa na cidade, sua ou não, dos setores impressos como fornecedores na carta dela.",
+          "Hotelaria: nenhum ícone a mais. Ela recebe dinheiro, como abaixo."
+        ]
+      },
+      {
+        "h": "O movimento do hotel"
+      },
+      {
+        "p": "No fim da Receita, depois que todos receberam, cada empresa de Hotelaria recebe $3 por construção a até o nível dela em lotes, contando pelos lados e nunca pelos cantos. Todo lote construído é uma construção, então uma empresa em três lotes conta três vezes; filiais, centros logísticos e sedes de Megacorporação também contam. O banco paga pelos centros. O dono de qualquer outra construção paga por ela, mesmo que a empresa esteja fechada. As suas próprias construções e as que estão no banco não pagam nada. Quem não tem o bastante paga o que tiver: ninguém vende nada por causa disso."
+      },
+      {
+        "h": "Empresas fechadas"
+      },
+      {
+        "p": "Uma empresa com algum lote sem dono está fechada. Ela não paga fornecedores nem aluguel, não recebe nada e não leva parte do fundo dela. Ela continua de pé: deixa o terreno em volta $3 mais caro, e os hotéis cobram dela. Ela reabre quando qualquer jogador compra o terreno, pelo valor do lote com a construção em cima."
+      },
+      {
         "h": "Um Encerramento, uma empresa"
       },
       {
@@ -469,17 +497,17 @@ export const RULEBOOK_PT = [
         "h": "O que continua como está escrito"
       },
       {
-        "p": "Fases, trilhas e o último a entrar age primeiro. Como os preços se movem. Quais ícones você conta e até onde alcança. As partes dos fundos. Vendas forçadas. Pontuação, Megacorporações, centros logísticos, empréstimos e prêmios de terras."
+        "p": "Fases, trilhas e o último a entrar age primeiro. Como os preços se movem. As partes dos fundos. Vendas forçadas. Pontuação, Megacorporações, empréstimos e prêmios de terras."
       },
       {
         "ul": [
-          "Fornecedor White-Label e Concessionário: o preço melhor que eles dão é o preço contra o qual as faixas são conferidas.",
+          "Concessionário: o preço melhor que ele dá é o preço contra o qual as faixas são conferidas.",
           "Receita por unidade não é jogada com as regras de teste, porque as cartas de teste não imprimem produção; ligá-la joga também as contas e o aluguel impressos.",
-          "Jogo para iniciantes: a terra é grátis e não há aluguel, expansão, reforma nem venda planejada. Pagar e receber funcionam como acima."
+          "Jogo para iniciantes: a terra é grátis e não há aluguel, expansão, reforma nem venda planejada. O Varejo não abre filiais, porque não há COMPRAR para preparar o terreno delas, e a Manufatura usa só o próprio preço. Pagar e receber funcionam como acima."
         ]
       },
       {
-        "note": "Estas três são um teste, não uma edição: o manual continua v23 até uma mesa dizer se elas se sustentam. O audit_trial.js joga as duas com as mesmas sementes. Com bots ajustados na economia impressa e quatro jogadores, as regras de teste deixam um jogador no fim com cerca de um terço do dinheiro que a v23 deixava, $50 contra $139 - que era a queixa da mesa - e uma empresa fica com um pouco mais quanto maior o nível dela: $8, $9 e $11 por trimestre nos Níveis 1, 2 e 3, contando as partes dos fundos. O preço é que se expande menos: uma empresa de Nível 3 opera em 63% das partidas, contra 96% na v23, e uma de Nível 4 em 8%."
+        "note": "Estas regras são um teste, não uma edição: o manual continua v23 até uma mesa dizer se elas se sustentam. Medido em 800 partidas de bots com quatro jogadores em 1 de janeiro de 2027, uma empresa fica com 42% a 66% do OPEX dela como lucro num trimestre médio, seja qual for o setor: Hotelaria 42%, Varejo 52%, Manufatura 57%, Serviços Públicos 58%, Tecnologia 61%, Saúde 66%. Um trimestre de empresa em cada oito dá prejuízo."
       }
     ]
   },
@@ -593,7 +621,7 @@ export const RULEBOOK_PT = [
       {
         "ul": [
           "um disco em cada lote de terreno que você possui,",
-          "um disco em cada empresa ativa que você opera,",
+          "um disco em cada empresa ativa que você opera, e um em cada filial de Varejo,",
           "um disco no banco para cada empréstimo que você não quitou."
         ]
       },
@@ -762,7 +790,7 @@ export const RULEBOOK_PT = [
         ]
       },
       {
-        "p": "Uma empresa horizontal (Serviços Públicos, Manufatura, Tecnologia) cresce para os lados: expandir exige um lote adjacente que esteja vazio e tenha dono - você ou qualquer outro jogador, caso em que você paga aluguel a ele, exatamente como ao construir. Uma empresa vertical (Varejo, Hotelaria, Saúde) empilha no lote que já ocupa. Cada empresa pode ser expandida uma vez."
+        "p": "Uma empresa horizontal (Serviços Públicos, Manufatura, Tecnologia) cresce para o lado, num lote vizinho e vazio. Se o lote é de outra pessoa, você paga aluguel a ela, exatamente como ao construir. Se não é de ninguém, a expansão vale e pontua do mesmo jeito, mas a empresa fica FECHADA até alguém comprar esse terreno. Uma empresa vertical (Varejo, Hotelaria, Saúde) empilha no lote que já ocupa, e o Varejo também precisa abrir uma nova filial. Cada empresa pode ser expandida uma vez."
       },
       {
         "p": "Adjacente significa compartilhar um lado - acima, abaixo, à esquerda ou à direita - estejam os dois lotes no mesmo distrito ou do outro lado da fronteira, no distrito seguinte. Lotes que se tocam apenas por um canto não são adjacentes, então uma empresa nunca pode ocupar os dois. A mesma regra decide onde uma empresa de vários lotes pode ser construída em primeiro lugar: seus lotes precisam formar uma única forma conectada."
@@ -1271,7 +1299,7 @@ export const RULEBOOK_PT = [
         "ul": [
           "Centros Logísticos ficam em lotes. Se qualquer lote da área ocupada pela sua empresa for ortogonalmente vizinho de um centro - até quatro lotes podem ser, já que os cantos não contam - sua empresa entra na rede logística e alcança todos os distritos em que haja algum centro do tabuleiro. Uma sede de Megacorporação conta como centro para isso, então construir ao lado do monumento alheio também coloca você na rede.",
           "Serviços Públicos e Varejo nunca podem usar centros, de jeito nenhum.",
-          "Saúde já está na rede logística por natureza - alcança todo distrito com centro sem precisar encostar em nenhum."
+          "A Saúde não precisa de um centro ao lado. Ela alcança um distrito com centro para cada nível que tem, além do próprio."
         ]
       },
       {
@@ -1290,23 +1318,23 @@ export const RULEBOOK_PT = [
             ],
             [
               "Varejo",
-              "Uma rede é o seu nível em lojas: o próprio lote e uma FILIAL para cada nível acima do primeiro, cada uma num lote que alguém já possui, cada uma num distrito que a rede alcança. Ela conta os ícones de todo distrito onde está. Nunca usa centros."
+              "O próprio distrito e mais um por filial: uma filial por nível, cada uma num lote vazio com dono, num distrito vizinho à rede. Nunca usa centros logísticos."
             ],
             [
               "Hotelaria",
-              "Conta os negócios e centros ao seu redor como ícones, além da grade - um ícone para cada negócio ou centro dentro do seu nível em lotes."
+              "Recebe $3 no fim da Receita por cada construção a até [nível] lotes dela: o banco paga pelos centros logísticos, e os outros donos pagam pelas deles."
             ],
             [
               "Manufatura",
-              "Conta até o seu nível em ícones das linhas de OUTROS setores no próprio distrito, além das linhas do seu."
+              "Conta até [nível] ícones das fileiras de outros setores no distrito onde está, e pode usar o preço deles."
             ],
             [
               "Saúde",
-              "Alcança todo distrito na rede logística sem encostar em um centro."
+              "O próprio distrito e um distrito com centro logístico por nível, sem precisar encostar em nenhum."
             ],
             [
               "Tecnologia",
-              "A linha dela na tabela de faixas é só dela: as duas unidades que um ícone costumava levar dela estão embutidas nos multiplicadores, então os mesmos ícones a erguem mais rápido."
+              "Conta mais um ícone por cada empresa na cidade dos setores que a abastecem."
             ]
           ]
         }
@@ -1315,15 +1343,15 @@ export const RULEBOOK_PT = [
         "h": "Filiais do Varejo"
       },
       {
-        "p": "O Varejo não alcança mais longe por declaração. Ele ABRE LOJAS: uma rede é o seu nível em lojas, contando o lote de origem, então uma rede de nível 3 é a sua sede e duas filiais, em três distritos. Cada filial ocupa um lote próprio, e a empresa conta os ícones de todos os distritos onde está como se estivesse ali."
+        "p": "O Varejo não alcança mais longe por declaração. Ele ABRE LOJAS: a sede e uma filial para cada nível. Uma rede de Nível 1 está em dois distritos e uma de Nível 4 em cinco, e ela conta os ícones de todos os distritos onde está. Ponha um disco e um prédio de Varejo no lote para marcar uma filial."
       },
       {
         "ul": [
           "Uma filial só pode abrir num lote que ALGUÉM JÁ POSSUI - você ou um rival - e o lote precisa estar vazio. Ela não toma o terreno: a escritura continua com o dono.",
-          "Uma filial no lote de outra pessoa paga a ela $2 de aluguel de terreno por trimestre, exatamente como um prédio sobre o terreno dela.",
+          "Uma filial no lote de outra pessoa é um andar ali, e paga aluguel a ela pela tarifa do lote.",
           "Cada filial deve abrir num distrito ortogonalmente vizinho a um que a rede já cobre, contando o lote da própria empresa e as filiais existentes. A rede se liga; ela não salta.",
-          "Uma filial consome uma ficha, como tudo que você põe no tabuleiro, e ninguém pode construir no lote dela enquanto estiver de pé.",
-          "Venda, funda ou perca a empresa e as lojas caem. O terreno fica com quem era dono."
+          "As filiais abrem quando você lança a empresa, uma para cada nível dela, e quando você a expande, mais uma. Elas TÊM de abrir: sem disco livre para uma delas, ou sem lote vazio e com dono, você não pode lançar nem expandir. Retomar do banco uma empresa de Varejo, ou reformar uma construção em Varejo, conta como lançamento para isso.",
+          "Venda, funda ou perca a empresa e as filiais voltam para a sua reserva. O terreno fica com quem era dono."
         ]
       },
       {
@@ -1712,11 +1740,11 @@ export const RULEBOOK_PT = [
             ],
             [
               "Diretor de Saúde Pública (HC)",
-              "Suas empresas de Saúde contam todas as colunas de uma linha de Saúde, seja qual for o nível delas - os quatro ícones onde uma empresa de nível 1 contaria um."
+              "Ao fazer a ação de Expandir, você pode abrir um Centro Logístico em qualquer lote vazio e sem dono, de graça, em vez de expandir uma empresa."
             ],
             [
               "Fornecedor White-Label (MA)",
-              "Sua Manufatura pode usar o melhor preço entre as linhas do próprio distrito, a linha dela incluída: é contra esse preço que as faixas dela são conferidas."
+              "Ao expandir, sua Manufatura pode crescer para um dos quatro espaços de um distrito que não têm lote, se ele tocar a empresa. Ninguém é dono desse espaço: sem aluguel, e ele nunca pode ser comprado."
             ],
             [
               "Incorporador de Resorts (HO)",
@@ -1728,7 +1756,7 @@ export const RULEBOOK_PT = [
             ],
             [
               "Concessionário (UT)",
-              "No início do Encerramento você pode ligar sua concessão: seus Serviços Públicos então leem o preço de mercado $1 mais alto neste trimestre - é contra o preço maior que as faixas deles são conferidas. A cada trimestre em que você for pago com esse ágio, o preço de Serviços Públicos cai um passo no fim do trimestre."
+              "No início do Encerramento você pode ligar sua concessão: seus Serviços Públicos então leem o preço de mercado $1 mais alto neste trimestre - é contra o preço maior que as faixas deles são conferidas. A cada trimestre em que você for pago com esse ágio, o preço de Serviços Públicos cai um passo assim que a Receita é paga."
             ]
           ]
         }
@@ -1896,7 +1924,7 @@ export const RULEBOOK_PT = [
         "p": "OS NÍVEIS CONTINUAM EXISTINDO mesmo sem melhorias. PESQUISA compra a carta do topo de um baralho, e os baralhos são embaralhados por inteiro, então uma carta de nível 2 ou nível 3 pode ser comprada e construída direto. É assim que se consegue uma empresa maior, e é o único jeito de alcançar a quarta coluna de demanda."
       },
       {
-        "p": "QUATRO PERSONAS, E QUATRO LUGARES. Os seis setores estão todos aqui e jogam exatamente como no jogo completo, mas só quatro das seis personas são distribuídas. O Arquiteto de Sistemas e o Desenvolvedor de Resorts mudam como você MELHORA empresas, e aqui nada é melhorado, então quem pegasse uma das duas teria uma especialidade que nunca aparece. As quatro que ficam - o Diretor de Saúde Pública, o Fornecedor White-Label, o Especialista em Cadeia de Suprimentos e o Concessionário - todas agem em algum lugar onde este modo ainda vai."
+        "p": "QUATRO PERSONAS, E QUATRO LUGARES. Os seis setores estão todos aqui e jogam exatamente como no jogo completo, mas só quatro das seis personas são distribuídas. O Arquiteto de Sistemas e o Desenvolvedor de Resorts mudam como você MELHORA empresas, e aqui nada é melhorado, então quem pegasse uma das duas teria uma especialidade que nunca aparece. As quatro que ficam - o Diretor de Saúde Pública, o Fornecedor White-Label, o Especialista em Cadeia de Suprimentos e o Concessionário - todas agem em algum lugar onde este modo ainda vai. Dois deles jogam diferente aqui, já que o poder normal deles também é uma expansão: as empresas de Saúde do Diretor contam todas as colunas de uma linha de Saúde, e a Manufatura do Fornecedor é paga pelo melhor preço entre as linhas do próprio distrito."
       },
       {
         "p": "É também por isso que a mesa é de quatro e não de seis. Quatro personas distribuídas para quatro jogadores significa que todo mundo tem uma e nenhuma sobra, então ninguém joga contra um poder que não está na mesa."
@@ -1962,7 +1990,7 @@ export const RULEBOOK_PT = [
             ],
             [
               "Discos",
-              "12, cobrindo lotes em sua posse + empresas ativas + empréstimos não quitados"
+              "12, cobrindo lotes em sua posse + empresas ativas + filiais de Varejo + empréstimos não quitados"
             ],
             [
               "Espaços de empresa",

@@ -156,7 +156,7 @@ export function BlueprintCard({ face, color, mode = "hand", grow, live, flipped,
         <IndLogo ind={f.ind} size={compact ? 20 : 24} />
         <span className="pu-lvl">L{f.level}</span>
         {f.upgraded && <span className="pu-up" title={t("Upgraded")}>{"▲"}</span>}
-        <span className="pu-grow" title={grow === "H" ? t("Upgrading spreads onto one more owned plot.") : t("Upgrading stacks one more floor on the same plot.")}>
+        <span className="pu-grow" title={grow === "H" ? t("Upgrading spreads onto one more plot beside it.") : t("Upgrading stacks one more floor on the same plot.")}>
           {arrow} {growWord}{flipped ? " ★" : ""}
         </span>
         <span className="pu-code">{f.code}</span>
@@ -202,7 +202,7 @@ export function BlueprintCard({ face, color, mode = "hand", grow, live, flipped,
           <div className="pu-vert"><span>{t("Built")}</span></div>
           <div className="pu-band-body">
             {f.canGrow
-              ? <div><i>{t("Upgrade")}</i> <b>${f.build}</b> + {arrow} {grow === "H" ? t("1 owned plot") : t("1 floor")} = <b className="pu-ep">{"★"}+{f.epNext}</b></div>
+              ? <div><i>{t("Upgrade")}</i> <b>${f.build}</b> + {arrow} {grow === "H" ? t("1 plot") : t("1 floor")}{f.branches ? " + " + t("1 branch") : ""} = <b className="pu-ep">{"★"}+{f.epNext}</b></div>
               : <div><i>{f.upgraded ? t("Upgraded") : t("Top level")}</i></div>}
             <div><i>{t("Sell")}</i> <b>${f.sellCompany}</b> <span className="pu-dot" /> <i>{t("Liquidate")}</i> <b>${f.liquidateCompany}</b></div>
           </div>
@@ -212,7 +212,7 @@ export function BlueprintCard({ face, color, mode = "hand", grow, live, flipped,
         <div className={cx("pu-band", "on")}>
           <div className="pu-vert"><span>{t("In hand")}</span></div>
           <div className="pu-band-body">
-            <div><i>{t("Build")}</i> <b>${f.build}</b> + {f.plots === 1 ? t("1 plot") : t("{0} plots", f.plots)} = <b className="pu-ep">{"★"}+{f.ep}</b></div>
+            <div><i>{t("Build")}</i> <b>${f.build}</b> + {f.plots === 1 ? t("1 plot") : t("{0} plots", f.plots)}{f.branches ? " + " + (f.branches === 1 ? t("1 branch") : t("{0} branches", f.branches)) : ""} = <b className="pu-ep">{"★"}+{f.ep}</b></div>
             <div><i>{t("Sell")}</i> <b>${f.sellCard}</b> <span className="pu-dot" /> <i>{t("Liquidate")}</i> <b>${f.liquidateCard}</b></div>
           </div>
         </div>

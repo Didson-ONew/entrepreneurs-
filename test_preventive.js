@@ -40,6 +40,9 @@ function scenario(persona) {
   const st = E.initGame(1, 4242, ["You"], undefined, false);
   const me = E.byId(st, 0);
   me.persona = persona;
+  /* The whole-row power belongs to the beginner game now; in the full game the Director
+     opens hubs instead (test_abilities.js). */
+  if (persona) st.variants = { ...(st.variants || {}), beginner: true };
 
   // find a district carrying an HC row, and a free plot inside it
   let plot = null, tileKey = null;

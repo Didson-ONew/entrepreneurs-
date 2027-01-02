@@ -56,6 +56,18 @@ function table(seed) {
 }
 /* Stand a company of a given industry and level starting at one plot. Industries that
    scale sideways need a plot per level, so grow the footprint along the road graph. */
+/* Retail has to open a branch per level as it launches, so it needs an empty owned plot in
+   the districts next door before it can stand up at all. */
+function groundForBranches(st, me, home, n) {
+  const c0 = st.board.cellOf[home], seen = [];
+  for (const k of Object.keys(st.board.graph)) {
+    if (seen.length >= n) return;
+    const c = st.board.cellOf[k], d = `${c.r},${c.c}`;
+    if (k in st.board.owner || k in st.board.occupiedBy || (st.board.lhPlots || []).includes(k)) continue;
+    if (Math.abs(c.r - c0.r) + Math.abs(c.c - c0.c) !== 1 || seen.includes(d)) continue;
+    st.board.owner[k] = me.id; seen.push(d);
+  }
+}
 function plant(st, p, ind, lvl, plot) {
   const bp = E.BP_DATA.find((x) => x.ind === ind && x.lvl === lvl)
           || E.BP_DATA.filter((x) => x.ind === ind).sort((a, b) => b.lvl - a.lvl)[0];
@@ -68,6 +80,7 @@ function plant(st, p, ind, lvl, plot) {
     foot.push(next);
   }
   foot.forEach((k) => { st.board.owner[k] = p.id; });
+  if (ind === "RE") groundForBranches(st, p, foot[0], bp.lvl);
   p.hand = [bp];
   const ok = E.doLaunch(st, p, bp, E.mulberry32(plot.length + lvl), quiet, foot);
   if (!ok) throw new Error(`could not launch ${ind} L${lvl} on ${foot.join(" + ")}`);
@@ -124,7 +137,7 @@ section("A business next door is worth a unit, whoever owns it");
 
   const biz = plant(st, me, "HO", 2, home);
   const before = E.hoBonusUnits(st, biz, me);
-  plant(st, rival, "RE", 1, next);
+  plant(st, rival, "HO", 1, next);
   const after = E.hoBonusUnits(st, biz, me);
   check("a rival's shop beside the casino adds exactly one unit", after === before + 1,
     `${before} -> ${after}`);
@@ -142,7 +155,7 @@ section("A headquarters beside a casino is counted once, not twice");
   const around = E.orthOf(st.board, home).filter((k) => !(k in st.board.owner)).slice(0, 3);
   if (around.length < 3) { check("a plot with three free neighbours exists", false); }
   else {
-    around.forEach((k, i) => plant(st, rival, "RE", 1, k));
+    around.forEach((k, i) => plant(st, rival, "HO", 1, k));
     st.megacorpPool = [E.MEGACORP_TILES.find((t) => t[0] === "Local Syndicate")];
     const merged = E.claimMegacorp(st, rival, quiet);
     const hq = rival.businesses.find((b) => b.isHQ);
@@ -414,7 +427,7 @@ section("A headquarters banks its tier's share, quarter by quarter");
 {
   const { st, me } = table(11);
   const spots = Object.keys(st.board.graph).filter((k) => !(k in st.board.owner));
-  const bp = E.BP_DATA.find((x) => x.ind === "RE" && x.lvl === 1);
+  const bp = E.BP_DATA.find((x) => x.ind === "HO" && x.lvl === 1);
   for (let i = 0; i < 3; i++) {
     st.board.owner[spots[i]] = me.id;
     me.hand = [bp];

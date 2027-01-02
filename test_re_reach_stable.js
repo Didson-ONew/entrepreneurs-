@@ -55,7 +55,8 @@ if (found) {
   const key = (s) => [...s].sort().join("|");
 
   const home = E.footprintDistricts(st.board, biz.footprint);
-  const branches = E.branchDistricts(st.board, biz);
+  const open = E.branchPlotsOf(st.board, biz).filter((k) => k in st.board.owner);   // a branch whose ground was sold is shut
+  const branches = new Set(open.map((k) => { const c = st.board.cellOf[k]; return `${c.r},${c.c}`; }));
   const before = E.reachableDistricts(st, biz);
 
   /* ONE BRANCH PER LEVEL IS A CEILING, NOT A PROMISE. A branch has to stand on
@@ -68,8 +69,7 @@ if (found) {
   check("it has no more branches than levels",
     br.length <= E.branchesWanted(biz),
     `level ${biz.level}, ${br.length} branches`);
-  check("every branch stands on ground somebody owns",
-    br.every((k) => k in st.board.owner), `${br.length} branches`);
+  check("it opened with a branch for every level", br.length === biz.level, `${br.length} branches`);
   /* The Supply Chain Expert adds one district on top of the branches, and it is a
      choice rather than a shop, so it is allowed for by name rather than by
      slackening the equality - that equality is the point of the check. */
@@ -86,7 +86,7 @@ if (found) {
   check("selling its whole output does not move its reach",
     key(after) === key(before), `${key(before)} -> ${key(after)}`);
   check("and the branches are still standing where they were",
-    key(E.branchDistricts(st.board, biz)) === key(branches));
+    open.every((k) => E.branchPlotsOf(st.board, biz).includes(k)));
 }
 
 console.log(fails ? `\n${fails} check(s) failed\n` : "\nall checks passed\n");
