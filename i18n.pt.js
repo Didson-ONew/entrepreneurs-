@@ -1066,4 +1066,8 @@ export default {
   "Nobody": "Ninguém",
   "price ${0} to ${1}": "preço de ${0} para ${1}",
   "Collect Revenue": "Receber a Receita",
+  "{0} counts {1} icons of its own ({2}) + {3} of {4}. Its tiers use the {4} price, ${5}, the better of the two.": "{0} conta {1} ícones próprios ({2}) + {3} de {4}. As faixas usam o preço de {4}, ${5}, o melhor dos dois.",
+  "{0} counts {1} icons of its own ({2}) + {3} of {4}. Its tiers use its own price, ${5}, the better of the two.": "{0} conta {1} ícones próprios ({2}) + {3} de {4}. As faixas usam o preço próprio, ${5}, o melhor dos dois.",
+  "{0} counts {1} icons of its own ({2}), at its own price, ${3}.": "{0} conta {1} ícones próprios ({2}), pelo preço próprio, ${3}.",
+  "Its own icons: {0}. Each target adds its icons, and the tiers use the better of the two prices.": "Ícones próprios: {0}. Cada alvo soma os ícones dele, e as faixas usam o melhor dos dois preços.",
 };

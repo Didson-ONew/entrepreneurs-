@@ -2384,6 +2384,13 @@ function factoryDeals(state, p, biz) {
   };
   return [deal(null), ...INDUSTRIES.filter((i) => by[i]).map(deal)];
 }
+/* Where a factory's own icons are, district by district: "FC 2, R2 4". A factory beside a
+   hub reads every hub district, and owners were counting only the one next door. */
+function factoryIconsBy(state, p, biz) {
+  const by = {};
+  eligibleSlotsFor(state, biz, p).forEach((x) => { if (!x.cross) by[x.tileKey] = (by[x.tileKey] || 0) + 1; });
+  return Object.keys(by).map((d) => `${state.board.tiles[d]} ${by[d]}`).join(", ");
+}
 function factoryDeal(state, p, biz) {
   const all = factoryDeals(state, p, biz);
   if (biz.sellTo) return all.find((d) => d.ind === biz.sellTo) || all[0];
@@ -2500,6 +2507,12 @@ function runBandRevenue(state, log) {
       const r = bandRevenue(state, p, b);
       noteTierReached(state, bizInd(b), r.band);
       if (r.deal) flooded.push({ p, b, ind: r.deal });
+      if (log && bizInd(b) === "MA" && dealsOn(state)) {
+        const alone = factoryDeals(state, p, b)[0], own = price(state.pm, "MA");
+        if (r.deal) log(logMsg(r.px > own ? "{0} counts {1} icons of its own ({2}) + {3} of {4}. Its tiers use the {4} price, ${5}, the better of the two." : "{0} counts {1} icons of its own ({2}) + {3} of {4}. Its tiers use its own price, ${5}, the better of the two.",
+          b.bp.name, alone.icons, factoryIconsBy(state, p, b) || "0", r.icons - alone.icons, r.deal, r.px), p.id);
+        else log(logMsg("{0} counts {1} icons of its own ({2}), at its own price, ${3}.", b.bp.name, alone.icons, factoryIconsBy(state, p, b) || "0", r.px), p.id);
+      }
       p.cash += r.revenue;
       noteConcessionSale(state, p, b, r.revenue > 0 ? 1 : 0);
       if (log && trialOn(state)) log(logMsg(["{0} reaches {1} icons at ${2}: the Minimum pays ${3}.", "{0} reaches {1} icons at ${2}: the middle tier pays ${3}.", "{0} reaches {1} icons at ${2}: the top tier pays ${3}."][r.band], b.bp.name, r.icons, r.px, r.revenue), p.id);
@@ -2814,7 +2827,7 @@ function doDraw(state, p, industry, log) {
    server reads this file at boot, so if a deployment updates the client but not this
    file the two will disagree and the UI says so instead of silently playing by old
    rules. Change any rule, run the build, and this moves on its own. */
-const ENGINE_VERSION = "12b62eab";
+const ENGINE_VERSION = "538762ca";
 /* Ground rent, per company LEVEL standing on a plot, paid to whoever owns it.
 
    It was $3 and is now $2. Rent and the supplier bill are charged separately, but the
@@ -5451,7 +5464,8 @@ function FactoryTargetPanel({ state, human, onDone }) {
       <div className="text-[10px] text-gray-400 mb-2">{t("The price of the industry you choose falls $1 after Revenue, even if it pays you nothing extra now.")}</div>
       {list.map((b) => (
         <div key={b.id} className="mb-2">
-          <div className="text-[11px] font-semibold mb-1" style={{ color: "#1d1f20" }}>{t(b.bp.name)} L{b.level}</div>
+          <div className="text-[11px] font-semibold" style={{ color: "#1d1f20" }}>{t(b.bp.name)} L{b.level}</div>
+          <div className="text-[10px] mb-1" style={{ color: "#5d5d60" }}>{t("Its own icons: {0}. Each target adds its icons, and the tiers use the better of the two prices.", factoryIconsBy(state, human, b) || "0")}</div>
           <div className="flex flex-col gap-1">
             {factoryDeals(state, human, b).map((d) => {
               const on = at(b) === (d.ind || "none"), px = d.ind ? price(state.pm, d.ind) : 0;
