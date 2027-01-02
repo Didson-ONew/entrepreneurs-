@@ -136,7 +136,44 @@ function CardArt({ code }) {
   );
 }
 
-export function BlueprintCard({ face, color, mode = "hand", grow, live, flipped, compact, footer, onClick, disabled, width, note }) {
+const IND_FULL = { UT: "Utilities", RE: "Retail", HO: "Hospitality", MA: "Manufacturing", HC: "Healthcare", TE: "Technology" };
+/* Opened by tapping a tier on a company in play: what that tier asks for and whether it is
+   met, then every icon counted and where it is, then whose price was read. */
+function TierSources({ tier, table, s, long }) {
+  const where = (l) => l.via === "home" ? t("{0}, its own district", l.tile)
+    : l.via === "branch" ? t("{0}, through a branch", l.tile)
+    : l.via === "hub" ? t("{0}, through the hub network", l.tile)
+    : l.via === "near" ? t("{0}, a district nearby", l.tile)
+    : l.via === "extra" ? t("{0}, an extra district", l.tile)
+    : l.via === "clients" ? t("Companies in the city from its suppliers' industries")
+    : l.via === "target" ? t("{0}, its target at Revenue", t(IND_FULL[l.ind] || l.ind))
+    : l.via === "cross" ? t("Other industries in its own district")
+    : t("Structures around it");
+  const short = Math.max(0, table.icons[tier] - s.icons), low = table.price && tier > 0 && s.px < table.price[tier];
+  const met = !short && !low;
+  return (
+    <div className="pu-src" role="status">
+      <div><b>{long}</b></div>
+      <div className={met ? "pu-src-ok" : "pu-src-no"}>
+        {met ? t("Met") : [short ? t(short === 1 ? "Missing {0} icon" : "Missing {0} icons", short) : null, low ? t("Price is ${0}", s.px) : null].filter(Boolean).join(" · ")}
+      </div>
+      <div className="pu-src-h">{t("Where its {0} icons come from", s.icons)}</div>
+      {s.lines.length ? s.lines.map((l, i) => <div key={i} className="pu-src-l"><span>{where(l)}</span><b>{l.n}</b></div>) : <div>{t("None in reach.")}</div>}
+      {table.price && (
+        <div className="pu-src-p">
+          {s.from === "own" ? t("Price used: ${0}, its own.", s.px)
+            : s.from === "concession" ? t("Price used: ${0}, with the concession on.", s.px)
+            : s.from === "target" ? t("Price used: ${0}, from {1}. Its own is ${2}.", s.px, t(IND_FULL[s.deal] || s.deal), s.own)
+            : t("Price used: ${0}, the best in its district. Its own is ${1}.", s.px, s.own)}
+        </div>
+      )}
+      {s.chooses && <div className="pu-src-p">{s.deal ? t("This is the best target right now. You choose at each Revenue.") : t("No target improves its tier right now. You choose at each Revenue.")}</div>}
+    </div>
+  );
+}
+export function BlueprintCard({ face, color, mode = "hand", grow, live, flipped, compact, footer, onClick, disabled, width, note, onOpenTier }) {
+  const [openTier, setOpenTier] = React.useState(null);
+  const sources = live && live.sources;
   const f = face;
   const built = mode === "built";
   const allSame = f.pay.every((v) => v === f.pay[0]);
@@ -184,15 +221,17 @@ export function BlueprintCard({ face, color, mode = "hand", grow, live, flipped,
           <div className="pu-earn">
             <span className="pu-lab">{f.trial ? t("Earn the best match") : t("Earn: price ×")}{f.earnNext && <i className="pu-grey">{t("grey = upgraded")}</i>}</span>
             <div className="pu-tiers">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className={"pu-tier" + (live && live.tier === i ? " on" : "")} title={tierLong(i, f.earn)}>
+              {[0, 1, 2].map((i) => { const Box = sources ? "button" : "div"; return (
+                <Box key={i} className={"pu-tier" + (live && live.tier === i ? " on" : "") + (sources ? " is-tap" : "") + (sources && openTier === i ? " is-open" : "")} title={tierLong(i, f.earn)}
+                  {...(sources ? { type: "button", "aria-expanded": openTier === i, onClick: () => { setOpenTier(openTier === i ? null : i); if (onOpenTier) onOpenTier(); } } : null)}>
                   <div className={"pu-tier-h" + (i ? " cond" : "")}>{i ? tierShort(i, f.earn) : t("Min")}</div>
                   <div className="pu-tier-v">{tierPay(i, f.earn)}</div>
                   {f.earnNext && <div className="pu-tier-n" title={t("Upgraded") + ": " + tierLong(i, f.earnNext)}>{i > 0 && <span>{tierShort(i, f.earnNext)}</span>} <b>{tierPay(i, f.earnNext)}</b></div>}
-                </div>
-              ))}
+                </Box>
+              ); })}
             </div>
-            {live && <div className="pu-live">{t("now: {0} icons at ${1}", live.icons, live.px)}</div>}
+            {live && <div className="pu-live">{t("now: {0} icons at ${1}", live.icons, live.px)}{sources && openTier === null ? " · " + t("tap a tier for details") : ""}</div>}
+            {sources && openTier !== null && <TierSources tier={openTier} table={f.earn} s={sources} long={tierLong(openTier, f.earn)} />}
           </div>
         </div>
       </div>
