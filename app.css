@@ -448,6 +448,15 @@ h1, h2, h3 { font-family: var(--font-head); letter-spacing: .02em; }
 .pu-tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 2px; }
 .pu-tier { display: flex; flex-direction: column; justify-content: space-between; min-height: 36px; padding: 3px 3px 1px; border: 1px solid var(--line-2); background: var(--well); }
 .pu-tier.on { border-color: var(--ink); background: var(--ind-tint); box-shadow: inset 0 0 0 1px var(--ink); }
+button.pu-tier { font: inherit; color: inherit; text-align: left; border-radius: 0; cursor: pointer; min-height: 40px; }
+button.pu-tier:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.pu-tier.is-open { outline: 2px solid var(--ink); outline-offset: 1px; }
+.pu-src { margin-top: 5px; padding: 6px; border: 1px solid var(--line-2); background: var(--well); font-size: 11px; line-height: 1.3; color: var(--ink); text-align: left; }
+.pu-src-ok { color: #1f6b3a; font-weight: 700; }
+.pu-src-no { color: #b3261a; font-weight: 700; }
+.pu-src-h { margin-top: 5px; font-weight: 700; }
+.pu-src-l { display: flex; justify-content: space-between; gap: 6px; padding: 1px 0; border-bottom: 1px dotted var(--line-2); }
+.pu-src-p { margin-top: 4px; }
 .pu-tier-h { display: flex; flex-direction: column; font-size: 7.6px; font-weight: 700; line-height: 1.15; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
 .pu-tier-h.cond { font-size: 11.5px; line-height: 1; letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--ink); }
 .pu-tier-n { display: flex; flex-wrap: wrap; column-gap: 4px; margin-top: 2px; font-size: 10px; font-weight: 500; line-height: 1.1; color: var(--ink-3); }

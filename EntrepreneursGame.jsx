@@ -2498,6 +2498,28 @@ function cardFace(state, bp, biz) {
     prod: trial ? null : bp.prod * (upgraded ? 2 : 1),
   };
 }
+/* Where a company's icons come from, line by line, and whose price its tiers read. Shown
+   when a player taps a tier on a card in play. The lines always add up to what Revenue
+   counts (test_icon_sources.js), so the card can never explain a different number from
+   the one that is paid. */
+function iconSources(state, p, biz) {
+  const r = bandRevenue(state, p, biz), ind = bizInd(biz), board = state.board;
+  const home = footprintDistricts(board, biz.footprint);
+  const branches = ind === "RE" ? branchDistricts(board, biz) : new Set();
+  const by = {};
+  eligibleSlotsFor(state, biz, p).forEach((x) => { if (!x.cross) by[x.tileKey] = (by[x.tileKey] || 0) + 1; });
+  const how = (d) => home.has(d) ? "home" : branches.has(d) ? "branch" : ind === "UT" ? "near" : ind === "RE" ? "extra" : "hub";
+  const order = ["home", "branch", "near", "extra", "hub"];
+  const lines = Object.keys(by).map((d) => ({ via: how(d), tile: board.tiles[d], n: by[d] }))
+    .sort((a, b) => order.indexOf(a.via) - order.indexOf(b.via) || b.n - a.n);
+  const clients = trialOn(state) ? techClients(state, biz) : 0;
+  if (clients) lines.push({ via: "clients", n: clients });
+  const rest = r.icons - lines.reduce((n, l) => n + l.n, 0);
+  if (rest) lines.push({ via: r.deal ? "target" : ind === "MA" ? "cross" : "around", ind: r.deal || null, n: rest });
+  const own = price(state.pm, ind);
+  return { icons: r.icons, px: r.px, own, lines, deal: r.deal || null, chooses: ind === "MA" && dealsOn(state),
+    from: r.px === own ? "own" : ind === "UT" ? "concession" : r.deal ? "target" : "district" };
+}
 /* Every company that can trade is paid at once; there is nothing to hand round. */
 function runBandRevenue(state, log) {
   const flooded = [];
@@ -2827,7 +2849,7 @@ function doDraw(state, p, industry, log) {
    server reads this file at boot, so if a deployment updates the client but not this
    file the two will disagree and the UI says so instead of silently playing by old
    rules. Change any rule, run the build, and this moves on its own. */
-const ENGINE_VERSION = "538762ca";
+const ENGINE_VERSION = "d2fa3c6b";
 /* Ground rent, per company LEVEL standing on a plot, paid to whoever owns it.
 
    It was $3 and is now $2. Rent and the supplier bill are charged separately, but the
@@ -7981,7 +8003,8 @@ function GameScreens({ online }) {
                       onMouseEnter={(e) => { const r2 = e.currentTarget.getBoundingClientRect(); setHover({ biz: b, x: r2.right, y: r2.top }); }}
                       onMouseLeave={() => setHover(null)}>
                       <BlueprintCard face={cardFace(state, b.bp, b)} color={IND_COLOR[b.bp.ind]} mode="built" grow={g.dir} flipped={g.flipped}
-                        live={r ? { icons: r.icons, px: r.px, tier: r.band } : null}
+                        live={r ? { icons: r.icons, px: r.px, tier: r.band, sources: iconSources(state, human, b) } : null}
+                        onOpenTier={() => setHover(null)}
                         note={<>
                           <span title={b.footprint.map((pk) => plotLabel(state.board, pk)).join(" + ")}>{b.footprint.map((pk) => plotShort(state.board, pk)).join(" + ")}</span>
                           {" \u00b7 "}<span style={{ color: "#b3261a" }}>{t("bill ${0}", bizPotBill(state, b) + bizGroundRent(state, human, b))}</span>
