@@ -148,6 +148,7 @@ section("Manufacturing: a side deal with one other industry, at that industry's 
   check("an industry out of reach is refused, and the question stays", !E.chooseFactoryTargets(st, me, { [b.id]: "MA" }, quiet, E.mulberry32(1)) && st.phase === "factoryTarget");
   const moved = []; const say = (m) => moved.push(m);
   check("any industry in reach will do, even one that pays no more", E.chooseFactoryTargets(st, me, { [b.id]: worst.ind }, say, E.mulberry32(1)) && st.phase !== "factoryTarget");
+  check("the log says where the icons and the price come from", moved.some((m) => m && m.k && /icons of its own/.test(m.k) && JSON.stringify(m).includes(worst.ind)));
   check("and its price falls for it", moved.some((m) => m && m.k && /sells its extra goods/.test(m.k) && JSON.stringify(m).includes(worst.ind)), `${worst.ind} was $${px}`);
   const bg = game(9, { beginner: true });
   check("the beginner game has no deals", !E.setFactoryDeal(bg, bg.players[0], b.id, one.ind));

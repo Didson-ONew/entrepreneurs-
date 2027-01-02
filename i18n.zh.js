@@ -1068,4 +1068,8 @@ export default {
   "Nobody": "不卖",
   "price ${0} to ${1}": "价格 ${0} 变为 ${1}",
   "Collect Revenue": "领取收入",
+  "{0} counts {1} icons of its own ({2}) + {3} of {4}. Its tiers use the {4} price, ${5}, the better of the two.": "{0} 计入自己的 {1} 个图标（{2}）+ {4} 的 {3} 个。各档按 {4} 的价格 ${5} 判断，两者取高。",
+  "{0} counts {1} icons of its own ({2}) + {3} of {4}. Its tiers use its own price, ${5}, the better of the two.": "{0} 计入自己的 {1} 个图标（{2}）+ {4} 的 {3} 个。各档按自己的价格 ${5} 判断，两者取高。",
+  "{0} counts {1} icons of its own ({2}), at its own price, ${3}.": "{0} 计入自己的 {1} 个图标（{2}），按自己的价格 ${3}。",
+  "Its own icons: {0}. Each target adds its icons, and the tiers use the better of the two prices.": "自己的图标：{0}。每个目标会加上它的图标，各档按两个价格中较高的判断。",
 };
