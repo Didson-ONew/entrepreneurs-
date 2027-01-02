@@ -24,7 +24,7 @@ const IND_ABILITY = {
   UT: "Counts demand across a level\u00d7level block of districts around it. Never uses hubs.",
   RE: "Its own district, and one more for every branch: a branch per level, each on an empty owned plot or a space with no plot, in a district next to the chain. Never uses hubs.",
   HO: "At the end of Revenue collects its level x the level of every structure within its level in plots: the bank pays for hubs, which are Level 2, and the other owners pay for theirs.",
-  MA: "May borrow up to [level] icons from ONE other industry in its home district, at that industry's price, which then falls $1.",
+  MA: "May sell into ONE other industry in its home district, chosen each Revenue: up to [level] of its icons, at its price, which then falls $1.",
   HC: "Its own district, and one hub district per level, without touching a hub.",
   TE: "Counts one more icon for every company in the city from the industries that supply it.",
 };
@@ -2364,10 +2364,11 @@ function bandPrice(state, p, biz) {
    own, with its tiers checked against the better of the two prices. The goods flood that
    market, so its price falls a dollar as soon as Revenue is paid.
 
-   Which industry is the owner's to choose, and it stands until changed (`sellTo`): an
-   industry, "none", or nothing set - the best-paying deal, and no deal at all when it
-   would not reach a better tier, since there is no sense in spoiling a market for free.
-   A bot breaks a tie the other way, against whichever industry its rivals lean on. */
+   Which industry is the owner's to choose, afresh at every Revenue (`sellTo`, asked in the
+   factoryTarget phase): any industry it can reach, or "none". It need not pay more today -
+   the owner may be making a later opening cheaper, or squeezing a rival. With nothing
+   chosen it is the best-paying deal, and no deal when none reaches a better tier. A bot
+   breaks a tie the other way, against whichever industry its rivals lean on. */
 const dealsOn = (state) => trialOn(state) && !isBeginner(state);
 function factoryDeals(state, p, biz) {
   const own = price(state.pm, "MA"), by = {};
@@ -2394,11 +2395,28 @@ function factoryDeal(state, p, biz) {
     return lean(d.ind) > (best.ind ? lean(best.ind) : 0) ? d : best;
   }, all[0]);
 }
+/* The companies whose owner has a real question to answer this Revenue. */
+const factoriesToAim = (state, p) => (dealsOn(state)
+  ? activeBiz(p).filter((b) => bizInd(b) === "MA" && businessCanProduce(state, b) && factoryDeals(state, p, b).length > 1) : []);
 function setFactoryDeal(state, p, bizId, ind) {
-  const b = p.businesses.find((x) => x.id === bizId);
-  if (!b || bizInd(b) !== "MA" || b.isHQ || b.distressed || !dealsOn(state)) return false;
-  if (ind && ind !== "none" && (ind === "MA" || !INDUSTRIES.includes(ind))) return false;
-  if (ind) b.sellTo = ind; else delete b.sellTo;
+  const b = factoriesToAim(state, p).find((x) => String(x.id) === String(bizId));
+  if (!b || (ind !== "none" && !factoryDeals(state, p, b).some((d) => d.ind && d.ind === ind))) return false;
+  b.sellTo = ind;
+  return true;
+}
+/* One player's answer for all of their factories: { bizId: industry or "none" }. Anything
+   left out takes the best deal. Nothing is kept if any part of it is not allowed. */
+function chooseFactoryTargets(state, p, targets, log, rng) {
+  if (state.phase !== "factoryTarget" || !state.ftQueue || state.ftQueue[0] !== p.id) return false;
+  const wanted = Object.entries(targets || {}), mine = factoriesToAim(state, p);
+  mine.forEach((b) => { delete b.sellTo; });
+  if (!wanted.every(([id, ind]) => setFactoryDeal(state, p, id, ind))) { mine.forEach((b) => { delete b.sellTo; }); return false; }
+  state.ftQueue = state.ftQueue.slice(1);
+  if (state.ftQueue.length) { state.awaitingPlayerId = state.ftQueue[0]; return true; }
+  state.awaitingPlayerId = null;
+  state.phase = "production";
+  runBandRevenue(state, log);
+  finishQuarter(state, log, rng);
   return true;
 }
 function bandRevenue(state, owner, biz) {
@@ -2493,6 +2511,7 @@ function runBandRevenue(state, log) {
     moveMarker(state.pm, ind, -SUPPLIER_CELLS);
     if (log) log(logMsg("{0} sells its extra goods into {1}: the {1} price falls to ${2}.", b.bp.name, ind, price(state.pm, ind)), p.id);
   });
+  state.players.forEach((p) => p.businesses.forEach((b) => { delete b.sellTo; }));   // asked again next quarter
   runHotelTrade(state, log);          // the hotels collect once everybody has been paid
   runConcessionErosion(state, log);   // and the concession costs the market its step
 }
@@ -2795,7 +2814,7 @@ function doDraw(state, p, industry, log) {
    server reads this file at boot, so if a deployment updates the client but not this
    file the two will disagree and the UI says so instead of silently playing by old
    rules. Change any rule, run the build, and this moves on its own. */
-const ENGINE_VERSION = "4daf5b7d";
+const ENGINE_VERSION = "12b62eab";
 /* Ground rent, per company LEVEL standing on a plot, paid to whoever owns it.
 
    It was $3 and is now $2. Rent and the supplier bill are charged separately, but the
@@ -4586,7 +4605,13 @@ function continueProduction(state, log, rng) {
   /* Revenue by band needs nobody's hand: every company is paid for the icons it reaches and
      the quarter closes. The unit-by-unit delivery below is the "Revenue by the unit"
      variant, the way the game sold up to v22. */
-  if (!unitRevenueOn(state)) { runBandRevenue(state, log); finishQuarter(state, log, rng); return; }
+  if (!unitRevenueOn(state)) {
+    /* The bills are paid and nobody has been paid yet: this is when a factory's owner
+       names the market it sells into, one player at a time in turn order. */
+    state.ftQueue = state.turnOrder.filter((id) => { const p = byId(state, id); return p && p.isHuman && factoriesToAim(state, p).length > 0; });
+    if (state.ftQueue.length) { state.phase = "factoryTarget"; state.awaitingPlayerId = state.ftQueue[0]; return; }
+    runBandRevenue(state, log); finishQuarter(state, log, rng); return;
+  }
   if (!advanceDelivery(state, log)) finishQuarter(state, log, rng);
 }
 /* Walk the delivery order: a bot sells where it stands, a human is handed the board.
@@ -4985,7 +5010,7 @@ function whoAwaited(st) {
   if (st.phase === "drafting") return st.awaitingPlayerId;
   if (st.phase === "planning") return st.planningQueue[0];
   if (st.phase === "resolving") return st.pendingHumanAction ? st.pendingHumanAction.playerId : null;
-  if (["delivering", "liquidating", "repayingLoans", "supplyChain"].includes(st.phase)) return st.awaitingPlayerId;
+  if (["delivering", "liquidating", "repayingLoans", "supplyChain", "factoryTarget"].includes(st.phase)) return st.awaitingPlayerId;
   if (st.phase === "placingLH") return st.turnOrder[0];
   return null;
 }
@@ -5412,26 +5437,42 @@ function BoardViewport({ size, w = size, h = size, flat = true, tools, children 
   );
 }
 
-/* Which market a factory sells its extra goods into, and what each would pay this quarter.
-   It is a standing order: it can be changed at any moment, and is read at Revenue. */
-function DealPicker({ state, human, b, onPick }) {
-  const auto = factoryDeal(state, human, { ...b, sellTo: undefined });
-  const all = factoryDeals(state, human, b);
-  const say = (d) => t("{0} icons at ${1}: ${2}", d.icons, d.px, d.pays);
+/* REVENUE, THE FACTORY'S QUESTION: which market each Manufacturing company sells into this
+   quarter. Every industry it can reach is offered, whether or not it pays more today -
+   pushing a price down can be a plan for later, or a shot at whoever lives off it - so
+   each choice shows what it pays, what it does to the price, and whose companies are there. */
+function FactoryTargetPanel({ state, human, onDone }) {
+  const list = factoriesToAim(state, human);
+  const [picks, setPicks] = useState({});
+  const at = (b) => picks[b.id] || factoryDeal(state, human, b).ind || "none";
   return (
-    <label className="block mt-1" style={{ width: 168 }}>
-      <span className="text-[9px] text-gray-500">{t("Extra goods go to")}</span>
-      <select value={b.sellTo || ""} onChange={(e) => onPick(e.target.value)} className="text-[10px] rounded w-full"
-        style={{ border: `1px solid ${IND_COLOR.MA}`, backgroundColor: "#ffffff", color: "#1d1f20", padding: "3px 2px" }}>
-        <option value="">{t("Best deal")} ({auto.ind || t("none")})</option>
-        <option value="none">{t("none")} · {say(all[0])}</option>
-        {all.slice(1).map((d) => <option key={d.ind} value={d.ind}>{d.ind} · {say(d)}</option>)}
-        {b.sellTo && b.sellTo !== "none" && !all.some((d) => d.ind === b.sellTo) && <option value={b.sellTo}>{b.sellTo} · {t("out of reach")}</option>}
-      </select>
-      {(b.sellTo ? b.sellTo !== "none" && all.some((d) => d.ind === b.sellTo) : auto.ind) && (
-        <span className="text-[9px]" style={{ color: "#b3261a" }}>{t("The {0} price falls $1 after Revenue", b.sellTo || auto.ind)}</span>
-      )}
-    </label>
+    <div className="rounded-lg p-3" data-panel="factory-target" style={{ backgroundColor: "#eef6ff", border: "1px solid #749dc4" }}>
+      <div className="text-xs font-bold mb-1" style={{ color: "#2c455d" }}>{t("Revenue: where does your Manufacturing sell its extra goods?")}</div>
+      <div className="text-[10px] text-gray-400 mb-2">{t("The price of the industry you choose falls $1 after Revenue, even if it pays you nothing extra now.")}</div>
+      {list.map((b) => (
+        <div key={b.id} className="mb-2">
+          <div className="text-[11px] font-semibold mb-1" style={{ color: "#1d1f20" }}>{t(b.bp.name)} L{b.level}</div>
+          <div className="flex flex-col gap-1">
+            {factoryDeals(state, human, b).map((d) => {
+              const on = at(b) === (d.ind || "none"), px = d.ind ? price(state.pm, d.ind) : 0;
+              const there = d.ind ? state.players.map((q) => [q, q.businesses.filter((x) => !x.distressed && bizInd(x) === d.ind).length]).filter(([, n]) => n) : [];
+              return (
+                <button key={d.ind || "none"} type="button" aria-pressed={on} data-target={d.ind || "none"} onClick={() => setPicks({ ...picks, [b.id]: d.ind || "none" })}
+                  className="text-[11px] px-2 py-1.5 rounded flex flex-wrap items-center text-left"
+                  style={{ columnGap: 8, rowGap: 2, backgroundColor: on ? "#dbe9f7" : "#f5f5f8", border: `1.5px solid ${on ? "#2c455d" : "#c9c9cc"}`, color: "#1d1f20" }}>
+                  <b>{d.ind ? t(IND_NAME[d.ind] || d.ind) : t("Nobody")}</b>
+                  <span>{t("{0} icons at ${1}: ${2}", d.icons, d.px, d.pays)}</span>
+                  {d.ind && <span style={{ color: "#b3261a" }}>{t("price ${0} to ${1}", px, Math.max(PRICE_MIN, px - 1))}</span>}
+                  {there.length > 0 && <span style={{ color: "#5d5d60" }}>{there.map(([q, n]) => `${q.id === human.id ? t("You") : q.name} ×${n}`).join(", ")}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      <button type="button" onClick={() => onDone(Object.fromEntries(list.map((b) => [b.id, at(b)])))} className="text-[11px] font-semibold px-3 py-1.5 rounded"
+        style={{ backgroundColor: "#2c455d", color: "#ffffff" }}>{t("Collect Revenue")}</button>
+    </div>
   );
 }
 
@@ -7361,6 +7402,7 @@ function GameScreens({ online }) {
   // one number for the picker: level, plus one while the Supply Chain bump is live
   const reAllow = deliveringBiz ? reAllowance(state, deliveringBiz, human) : 0;
   const isHumanSupplyChain = state.phase === "supplyChain" && myTurn;
+  const isHumanFactoryTarget = state.phase === "factoryTarget" && myTurn;
   const scOptions = isHumanSupplyChain ? supplyChainOptions(state, human) : [];
   const scConcession = isHumanSupplyChain && concessionAvailable(state, human);
   const deliverInfo = deliveringBiz ? {
@@ -7379,6 +7421,13 @@ function GameScreens({ online }) {
     if (!state) return;
     if (NET) return NET.send("supplyChain", { ind });
     chooseSupplyChain(state, human, ind, log, rngRef.current);
+    setState({ ...state });
+  }
+
+  function handleFactoryTarget(targets) {
+    if (!state) return;
+    if (NET) return NET.send("factoryTarget", { targets });
+    chooseFactoryTargets(state, human, targets, log, rngRef.current);
     setState({ ...state });
   }
 
@@ -7609,6 +7658,7 @@ function GameScreens({ online }) {
                 </div>
               </div>
             )}
+            {isHumanFactoryTarget && <FactoryTargetPanel key={state.quarter} state={state} human={human} onDone={handleFactoryTarget} />}
             {isHumanSupplyChain && scOptions.length > 0 && (
               <div className="rounded-lg p-3" style={{ backgroundColor: "#eef6ff", border: "1px solid #749dc4" }}>
                 <div className="text-xs font-bold mb-1" style={{ color: "#2c455d" }}>
@@ -7735,7 +7785,7 @@ function GameScreens({ online }) {
                 </div>
               </div>
             )}
-            {!isHumanPlanningTurn && !isHumanResolving && !isHumanDelivering && !isHumanLiquidating && !isHumanPlacingLH && !isHumanRepaying && (
+            {!isHumanPlanningTurn && !isHumanResolving && !isHumanDelivering && !isHumanLiquidating && !isHumanPlacingLH && !isHumanRepaying && !isHumanSupplyChain && !isHumanFactoryTarget && (
               <div className="rounded-lg p-3" style={{ backgroundColor: "#ffffff", border: "1px solid #d4d4d7" }}>
                 <div className="text-xs italic" style={{ color: awaitedName ? "#416180" : "#6f6f72" }}>
                   {awaitedName ? t("Waiting for {0}…", awaitedName) : t("Waiting on other players…")}
@@ -7923,10 +7973,6 @@ function GameScreens({ online }) {
                           {" \u00b7 "}<span style={{ color: "#b3261a" }}>{t("bill ${0}", bizPotBill(state, b) + bizGroundRent(state, human, b))}</span>
                           {!canProd && <div className="text-red-400">{t("Land unowned — can't produce")}</div>}
                         </>} />
-                      {bizInd(b) === "MA" && dealsOn(state) && <DealPicker state={state} human={human} b={b} onPick={(ind) => {
-                        if (NET) return NET.send("factoryDeal", { bizId: b.id, ind });
-                        if (setFactoryDeal(state, human, b.id, ind)) setState({ ...state });
-                      }} />}
                     </div>
                   );
                 })}
@@ -8629,13 +8675,14 @@ function MatchTracker({ state, elapsed, lastActive, idleLimit }) {
   const phaseNow =
     state.phase === "planning" ? "planning"
     : state.phase === "resolving" ? "resolving"
-    : ["production", "supplyChain", "delivering", "liquidating", "placingLH", "repayingLoans"].includes(state.phase) ? "closing"
+    : ["production", "supplyChain", "factoryTarget", "delivering", "liquidating", "placingLH", "repayingLoans"].includes(state.phase) ? "closing"
     : null;
   const detail =
     state.phase === "production" ? t("bills and revenue") :
     state.phase === "delivering" ? "B2C" :
     state.phase === "liquidating" ? t("cash shortfall") :
     state.phase === "supplyChain" ? t("supply chain") :
+    state.phase === "factoryTarget" ? t("bills and revenue") :
     state.phase === "placingLH" ? t("hub placement") :
     state.phase === "repayingLoans" ? t("loan repayment") : null;
   const pill = (label, on, done) => (

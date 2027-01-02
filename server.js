@@ -37,7 +37,7 @@ function loadEngine() {
       consumePlanningTurn, advanceResolution, humanCompleteResolutionAction, humanLiquidationDone,
       finishDelivery, finishQuarterAfterLH, finishQuarterAfterRepay, doPlaceLH, skipDelivery,
       humanDeliver, doRepayLoan, doLoan, doBuyPlot, doSellPlot, doSellBP, doSellCompany,
-      doLaunch, doRenovate, doDraw, doUpgrade, setFactoryDeal, claimMegacorp, doReposition, byId, activeBiz, repairBizIds,
+      doLaunch, doRenovate, doDraw, doUpgrade, chooseFactoryTargets, claimMegacorp, doReposition, byId, activeBiz, repairBizIds,
       eligibleSlotsFor, findDistressedTargets, renovationEligible, plotValue, discsFree,
       canLaunchMore, INDUSTRIES, LOAN_REPAY_RATE, SCALING, epTotal, canGoPublic, doReclaim, canReclaim,
       botResolveOneAction, botRepayLoans, botBuyEP, doBuyEP, epPrice,
@@ -246,7 +246,7 @@ function awaitingSeat(st) {
   if (st.phase === "drafting") return st.awaitingPlayerId;
   if (st.phase === "planning") return st.planningQueue && st.planningQueue[0];
   if (st.phase === "resolving") return st.pendingHumanAction ? st.pendingHumanAction.playerId : null;
-  if (["delivering", "liquidating", "repayingLoans"].includes(st.phase)) return st.awaitingPlayerId;
+  if (["delivering", "liquidating", "repayingLoans", "supplyChain", "factoryTarget"].includes(st.phase)) return st.awaitingPlayerId;
   if (st.phase === "placingLH") return st.turnOrder && st.turnOrder[0];
   return null;
 }
@@ -306,6 +306,8 @@ function convertToBot(room, seat) {
     } else if (st.phase === "supplyChain") {
       // the seat is a bot now: take the cheapest outside industry, as bots do
       E.chooseSupplyChain(st, p, null, lg, room.rng);
+    } else if (st.phase === "factoryTarget") {
+      E.chooseFactoryTargets(st, p, {}, lg, room.rng);      // the best deal for each, as bots do
     } else if (st.phase === "placingLH") {
       /* One plot is the whole placement. This used to hunt for a free district
          border, because a hub could straddle one under the road-hub variant. */
@@ -328,7 +330,7 @@ function whoIsAwaited(st) {
   if (st.phase === "drafting") return st.awaitingPlayerId;
   if (st.phase === "planning") return st.planningQueue[0];
   if (st.phase === "resolving") return st.pendingHumanAction ? st.pendingHumanAction.playerId : null;
-  if (["delivering", "liquidating", "repayingLoans", "supplyChain"].includes(st.phase)) return st.awaitingPlayerId;
+  if (["delivering", "liquidating", "repayingLoans", "supplyChain", "factoryTarget"].includes(st.phase)) return st.awaitingPlayerId;
   if (st.phase === "placingLH") return st.turnOrder[0];
   return null;
 }
@@ -409,9 +411,9 @@ function applyAction(room, seat, action, data) {
       if ((st.deliveryRemaining[b.id] || 0) <= 0) E.finishDelivery(st, lg, rng);
       break;
     }
-    /* A standing order, not a move: it may be changed at any moment of the game. */
-    case "factoryDeal": {
-      if (!E.setFactoryDeal(st, p, d.bizId, d.ind)) return { error: "That company cannot make that deal." };
+    case "factoryTarget": {
+      if (st.phase !== "factoryTarget") return { error: "Not choosing where Manufacturing sells." };
+      if (!E.chooseFactoryTargets(st, p, d.targets && typeof d.targets === "object" ? d.targets : {}, lg, rng)) return { error: "That company cannot sell there." };
       break;
     }
     case "supplyChain": {

@@ -105,6 +105,8 @@ async function driveToHcDelivery(code, token, maxSteps = 4000) {
       }
       if ((!r || r.status !== 200) && ent.track === "raise_capital") r = await act("act", { type: "loan" });
       if (!r || r.status !== 200) await act("act", { type: "pass" });
+    } else if (st.phase === "factoryTarget" && st.awaitingPlayerId === 0) {
+      await act("factoryTarget", { targets: {} });
     } else if (st.phase === "liquidating" && st.awaitingPlayerId === 0) {
       await act("liquidateDone", {});
     } else if (st.phase === "repayingLoans" && st.awaitingPlayerId === 0) {

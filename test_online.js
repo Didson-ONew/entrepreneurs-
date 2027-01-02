@@ -105,7 +105,7 @@ async function waitFor(fn, ms = 4000) {
     if (st.phase === "drafting") seat = st.awaitingPlayerId;
     else if (st.phase === "planning") seat = st.planningQueue[0];
     else if (st.phase === "resolving") seat = st.pendingHumanAction ? st.pendingHumanAction.playerId : null;
-    else if (["delivering", "liquidating", "repayingLoans"].includes(st.phase)) seat = st.awaitingPlayerId;
+    else if (["delivering", "liquidating", "repayingLoans", "factoryTarget", "supplyChain"].includes(st.phase)) seat = st.awaitingPlayerId;
     else if (st.phase === "placingLH") seat = st.turnOrder[0];
 
     const c = clientBySeat[seat];
@@ -175,6 +175,10 @@ async function waitFor(fn, ms = 4000) {
         if (placed) break;
       }
       if (!placed) { console.log("  ! no legal hub placement"); break; }
+    } else if (st.phase === "factoryTarget") {
+      r = await act(c, "factoryTarget", { targets: {} });
+    } else if (st.phase === "supplyChain") {
+      r = await act(c, "supplyChain", { ind: "skip" });
     } else if (st.phase === "repayingLoans") {
       r = await act(c, "repay", {});
       if (!r || r.status !== 200) r = await act(c, "repayDone", {});

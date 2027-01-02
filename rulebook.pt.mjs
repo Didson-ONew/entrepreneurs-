@@ -459,7 +459,7 @@ export const RULEBOOK_PT = [
           "Serviços Públicos: um bloco de distritos tão largo quanto o nível dela.",
           "Varejo: mais um distrito para cada filial, e uma filial para cada nível. Veja 'Filiais do Varejo'.",
           "Saúde: um distrito com centro logístico para cada nível, sem encostar em nenhum. Uma empresa de Nível 4 alcança cinco distritos.",
-          "Manufatura: um negócio paralelo. Ela pode tomar emprestados ícones das linhas de UM outro setor do distrito onde está, até o nível dela, e as faixas são conferidas contra o melhor dos dois preços. Depois que todos receberam, o preço desse setor cai $1. Sem empréstimo, nada cai.",
+          "Manufatura: um negócio paralelo. Ela pode tomar emprestados ícones das linhas de UM outro setor do distrito onde está, até o nível dela, e as faixas são conferidas contra o melhor dos dois preços. O dono diz qual é o setor a cada Receita, na ordem de turno, depois de pagas as contas. Pode ser qualquer setor com uma linha aberta naquele distrito, mesmo um que não renda nada a mais agora: você pode querer o preço dele mais baixo para uma empresa que pretende abrir, ou para apertar um rival. Depois que todos receberam, o preço desse setor cai $1. Sem escolher nenhum, nada cai.",
           "Tecnologia: um ícone para cada empresa na cidade, sua ou não, dos setores impressos como fornecedores na carta dela.",
           "Hotelaria: nenhum ícone a mais. Ela recebe dinheiro, como abaixo."
         ]
@@ -1326,7 +1326,7 @@ export const RULEBOOK_PT = [
             ],
             [
               "Manufatura",
-              "Pode tomar emprestados até [nível] ícones de UM outro setor do distrito onde está, pelo preço desse setor, que então cai $1."
+              "Pode vender para UM outro setor do distrito onde está, escolhido a cada Receita: até [nível] ícones dele, pelo preço dele, que então cai $1."
             ],
             [
               "Saúde",

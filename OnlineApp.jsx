@@ -753,7 +753,7 @@ function awaitedSeat(st) {
   if (st.phase === "drafting") return st.awaitingPlayerId;
   if (st.phase === "planning") return st.planningQueue[0];
   if (st.phase === "resolving") return st.pendingHumanAction ? st.pendingHumanAction.playerId : null;
-  if (["delivering", "liquidating", "repayingLoans"].includes(st.phase)) return st.awaitingPlayerId;
+  if (["delivering", "liquidating", "repayingLoans", "supplyChain", "factoryTarget"].includes(st.phase)) return st.awaitingPlayerId;
   if (st.phase === "placingLH") return st.turnOrder[0];
   return null;
 }

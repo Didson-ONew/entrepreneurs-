@@ -106,6 +106,8 @@ async function playAGame(name, bots, personas, opts = {}) {
       if (!r || r.error) await act("act", { type: "pass" });
     } else if (st.phase === "delivering" && st.awaitingPlayerId === 0) {
       await act("skipDelivery", {});
+    } else if (st.phase === "factoryTarget" && st.awaitingPlayerId === 0) {
+      await act("factoryTarget", { targets: {} });
     } else if (st.phase === "liquidating" && st.awaitingPlayerId === 0) {
       await act("liquidateDone", {});
     } else if (st.phase === "repayingLoans" && st.awaitingPlayerId === 0) {
