@@ -57,13 +57,13 @@ console.log("\nSpreading: several owned, empty plots beside the building");
   const biz = plant(st, me, "UT", 1, [home]);
   around.slice(0, 2).forEach((pk) => { st.board.owner[pk] = me.id; });
   const opts = E.growOptions(st, me, biz);
-  check("growOptions offers exactly the two owned empty neighbours, all as wings",
-    opts.length === 2 && opts.every((o) => around.includes(o.plot) && o.dir === "H"), JSON.stringify(opts));
-  check("and agrees with the engine's own adjacency rule",
-    JSON.stringify(opts.map((o) => o.plot).sort()) === JSON.stringify([...E.adjacentOwnedFreePlots(st.board, biz.footprint)].sort()));
+  check("growOptions offers the two owned empty neighbours first, then the ones nobody owns, all as wings",
+    opts.length === around.length && opts.every((o, i) => around.includes(o.plot) && o.dir === "H" && o.closed === (i > 1)), JSON.stringify(opts));
+  check("and the open ones are the engine's own owned neighbours",
+    JSON.stringify(opts.filter((o) => !o.closed).map((o) => o.plot).sort()) === JSON.stringify([...E.adjacentOwnedFreePlots(st.board, biz.footprint)].sort()));
   const mode = { kind: "grow", biz, options: opts, selected: [] };
   const elig = E.computeEligiblePlots(st.board, mode, { state: st, player: me });
-  check("the picker highlights those two and nothing else", elig.size === 2 && opts.every((o) => elig.has(o.plot)));
+  check("the picker highlights those and nothing else", elig.size === opts.length && opts.every((o) => elig.has(o.plot)));
   mode.selected = [opts[1].plot];
   check("one pick and the highlight clears", E.computeEligiblePlots(st.board, mode, { state: st, player: me }).size === 0);
   const ok = E.doUpgrade(st, me, biz, () => 0.5, () => {}, opts[1].plot, opts[1].dir);
@@ -89,13 +89,13 @@ console.log("\nA Systems Architect MAY stack - and may spread instead");
   const g = E.growthFor(me, biz.bp);
   check("so the card says vertical, and marks the persona", g.dir === "V" && g.flipped === true);
   let opts = E.growOptions(st, me, biz);
-  check("with no owned ground beside it, the choice is which plot takes the storey",
-    opts.length === 2 && opts.every((o) => o.dir === "V"), JSON.stringify(opts));
+  check("with no owned ground beside it, it may stack on either plot, or spread and stand closed",
+    opts.slice(0, 2).every((o) => o.dir === "V") && opts.slice(2).every((o) => o.dir === "H" && o.closed), JSON.stringify(opts));
   st.board.owner[spare] = me.id;            // now there is somewhere to spread to
   opts = E.growOptions(st, me, biz);
-  check("owning a plot beside it adds spreading as a third option",
-    opts.length === 3 && opts.filter((o) => o.dir === "H").length === 1 && opts.find((o) => o.dir === "H").plot === spare, JSON.stringify(opts));
-  check("the picker highlights all three", E.computeEligiblePlots(st.board, { kind: "grow", biz, options: opts, selected: [] }, {}).size === 3);
+  check("owning a plot beside it lets it spread there and keep trading",
+    opts.filter((o) => o.dir === "H" && !o.closed).length === 1 && opts.find((o) => o.dir === "H").plot === spare, JSON.stringify(opts));
+  check("the picker highlights them all", E.computeEligiblePlots(st.board, { kind: "grow", biz, options: opts, selected: [] }, {}).size === opts.length);
   check("nothing blocks the upgrade while any direction works", E.upgradeBlockedReason(st, me, biz) === null);
   const ok = E.doUpgrade(st, me, biz, () => 0.5, () => {}, spare, "H");
   check("asked to spread, the engine spreads - a third plot, one storey each",
@@ -159,11 +159,11 @@ for (const [key, per] of Object.entries(E.PERSONAS)) {
 
 console.log("\nThe wiring in the page");
 {
-  check("the upgrade button opens the picker when there is a choice", /const opts = growOptions\(state, human, b\);\s*if \(opts\.length > 1\) return onStartGrow\(b, opts\);/.test(ui));
+  check("the upgrade button opens the picker when there is a choice", /const opts = growOptions\(state, human, b\);\s*if \(opts\.length > 1 \|\| \(opts\[0\] && opts\[0\]\.closed\)\) return onStartGrow\(b, opts\);/.test(ui));
   check("and otherwise passes the one plot and direction through", /type: "upgrade", bizId: b\.id, plot: one\.plot, dir: one\.dir/.test(ui));
   check("confirming the pick sends the chosen plot and its direction online", /type: "upgrade", bizId: pickMode\.biz\.id, plot: pick\.plot, dir: pick\.dir/.test(ui));
   check("and offline it reaches doUpgrade with both", /doUpgrade\(state, human, pickMode\.biz, rngRef\.current, log, pick\.plot, pick\.dir\)/.test(ui));
-  check("the server passes the direction through", /E\.doUpgrade\(st, p, b, rng, lg, d\.plot, d\.dir\)/.test(fs.readFileSync(path.join(__dirname, "server.js"), "utf8")));
+  check("the server passes the direction through", /E\.doUpgrade\(st, p, b, rng, lg, d\.plot, d\.dir, d\.branches\)/.test(fs.readFileSync(path.join(__dirname, "server.js"), "utf8")));
   check("the board draws storeys from levels[plot], not from the industry", /foundBiz\.levels\[plotKeyStr\]/.test(ui) && !/SCALING\[bizInd\(foundBiz\)\] === "V"/.test(ui));
   check("only the player placing the hub gets the picker", /whoAwaited\(state\) === online\.seat/.test(ui) && /kind === "lh"\) setPickMode\(null\)/.test(ui));
   check("every plot's hover names its value", /plotValue\(\{ board \}, plotKeyStr\)\} plot value/.test(ui));

@@ -174,7 +174,7 @@ section("The two personas that change the price a band multiplies");
   E.setConcession(st, me, true);
   check(`on, the band multiplies $${base + 1}`, E.bandRevenue(st, me, biz).px === base + 1);
   E.runBandRevenue(st, null);
-  check("being paid at the premium counts as using it", !!(st.concessionUsed && st.concessionUsed[me.id]));
+  check("being paid at the premium costs the market its step as soon as Revenue is paid", E.price(st.pm, "UT") < base, `$${base} -> $${E.price(st.pm, "UT")}`);
   E.runConcessionErosion(st, quiet);
   check(`so the Utilities price falls to $${base - 1} at the end of the quarter`, E.price(st.pm, "UT") === base - 1);
   check("and the switch resets", !E.concessionOn(st, me));

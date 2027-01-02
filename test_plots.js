@@ -119,7 +119,7 @@ section("A headquarters holds its ground, but the ground is still for sale");
   const spots = Object.keys(st.board.graph);
 
   /* Stand three level-1 companies up and merge them, so one becomes a headquarters. */
-  const bp = E.BP_DATA.find((x) => x.ind === "RE" && x.lvl === 1);
+  const bp = E.BP_DATA.find((x) => x.ind === "HO" && x.lvl === 1);
   const used = [];
   me.cash = 100000;
   for (let i = 0; i < 3; i++) {
@@ -162,7 +162,7 @@ section("A distressed shell is in the way too");
   const me = E.byId(st, 0);
   const plot = Object.keys(st.board.graph)[0];
   st.board.owner[plot] = me.id;
-  const bp = E.BP_DATA.find((x) => x.ind === "RE" && x.lvl === 1);
+  const bp = E.BP_DATA.find((x) => x.ind === "HO" && x.lvl === 1);
   me.hand = [bp]; me.cash = 500;
   E.doLaunch(st, me, bp, E.mulberry32(1), quiet, [plot]);
   const biz = E.activeBiz(me)[0];

@@ -106,7 +106,7 @@ vm.runInNewContext(logic + grab("SUPPLY") + "\n" + grab("MEGACORP_EP") + "\n" + 
   { console, Math, Set, Object, Array, JSON, box });
 const E = box.exports;
 const add = (s) => { if (typeof s === "string" && s.trim()) wanted.add(s); };
-Object.values(E.PERSONAS).forEach((p) => { add(p.name); add(p.blurb); });
+Object.values(E.PERSONAS).forEach((p) => { add(p.name); add(p.blurb); if (p.beginner) add(p.beginner); });
 E.VARIANTS.forEach((v) => { add(v.name); add(v.blurb); });
 [E.TRACK_HELP, E.TRACK_HELP_BEGINNER, E.TRACK_LABEL, E.IND_NAME, E.IND_ABILITY].forEach((o) => Object.values(o).forEach(add));
 E.TUTORIAL.forEach((s) => { add(s.title); add(s.body); (s.points || []).forEach(add); });
