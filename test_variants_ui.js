@@ -138,6 +138,7 @@ const section = (t) => console.log(`\n${t}`);
     else if (s.phase === "resolving" && s.pendingHumanAction && s.pendingHumanAction.playerId === 0) await act("act", { type: "pass" });
     else if (s.phase === "delivering" && s.awaitingPlayerId === 0) await act("skipDelivery", {});
     else if (s.phase === "liquidating" && s.awaitingPlayerId === 0) await act("liquidateDone", {});
+    else if (s.phase === "factoryTarget" && s.awaitingPlayerId === 0) await act("factoryTarget", { targets: {} });
     else if (s.phase === "repayingLoans" && s.awaitingPlayerId === 0) await act("repayDone", {});
     else if (s.phase === "placingLH" && s.turnOrder[0] === 0) {
       let done = false;

@@ -10,7 +10,7 @@ const sb = { console, Math, Set, Map, Object, Array, JSON, String, Number, box }
 vm.createContext(sb);
 vm.runInContext(src.slice(0, src.indexOf("/* ============================== REACT UI ============================== */"))
   .replace(/^\s*(import|export)\s.*$/gm, "") + `
-  box.E = { initGame, mulberry32, byId, doLaunch, doUpgrade, canMoveHub, bestHubMove, lhPlaceable, freeSpaces, plotIsGap, factoryDeals, factoryDeal, setFactoryDeal, bandRevenue, doBuyPlot, doReclaim, sellCompany, BP_DATA,
+  box.E = { initGame, mulberry32, byId, doLaunch, doUpgrade, canMoveHub, bestHubMove, lhPlaceable, freeSpaces, plotIsGap, factoryDeals, factoryDeal, setFactoryDeal, chooseFactoryTargets, continueProduction, bandRevenue, doBuyPlot, doReclaim, sellCompany, BP_DATA,
     newBusiness, orthOf, plotFree, plotIsGap, gapsBeside, wingPlots, plotBuyable, lhPlaceable, businessCanProduce, bizPotBill,
     quarterBill, runProduction, runBandRevenue, runHotelTrade, runB2B, hotelTrade, techClients, bandIcons, bandPrice, price,
     reachableDistricts, lhDistricts, footprintDistricts, branchPlotsOf, branchOptions, upgradeBlockedReason, launchBlockedReason,
@@ -131,12 +131,24 @@ section("Manufacturing: a side deal with one other industry, at that industry's 
   const was = E.price(st.pm, one.ind);
   E.runBandRevenue(st, null);
   check("its price falls $1 once Revenue is paid", E.price(st.pm, one.ind) === was - 1, `$${was} -> $${E.price(st.pm, one.ind)}`);
+  check("and the choice is gone: it is asked again next time", !b.sellTo);
   E.setFactoryDeal(st, me, b.id, "none"); const before = JSON.stringify(st.pm);
   E.runBandRevenue(st, null);
   check("with no deal, no price moves", JSON.stringify(st.pm) === before);
-  E.setFactoryDeal(st, me, b.id, ""); me.isHuman = true;
+  me.isHuman = true;
   const auto = E.factoryDeal(st, me, b), best = Math.max(...E.factoryDeals(st, me, b).map((d) => d.pays));
   check("left alone it takes the best-paying deal, and none when none helps", auto.pays === best && (!auto.ind || auto.pays > E.factoryDeals(st, me, b)[0].pays));
+
+  /* The question itself, at Revenue. */
+  st.players.forEach((p) => { p.isHuman = p === me; });
+  const cash = me.cash; E.continueProduction(st, quiet, E.mulberry32(1));
+  check("the game stops at Revenue and asks, bills paid and nobody paid yet", st.phase === "factoryTarget" && st.awaitingPlayerId === me.id && me.cash < cash);
+  const worst = E.factoryDeals(st, me, b).slice(1).sort((x, y) => x.pays - y.pays)[0], px = E.price(st.pm, worst.ind);
+  check("a rival cannot answer", !E.chooseFactoryTargets(st, rival, {}, quiet, E.mulberry32(1)));
+  check("an industry out of reach is refused, and the question stays", !E.chooseFactoryTargets(st, me, { [b.id]: "MA" }, quiet, E.mulberry32(1)) && st.phase === "factoryTarget");
+  const moved = []; const say = (m) => moved.push(m);
+  check("any industry in reach will do, even one that pays no more", E.chooseFactoryTargets(st, me, { [b.id]: worst.ind }, say, E.mulberry32(1)) && st.phase !== "factoryTarget");
+  check("and its price falls for it", moved.some((m) => m && m.k && /sells its extra goods/.test(m.k) && JSON.stringify(m).includes(worst.ind)), `${worst.ind} was $${px}`);
   const bg = game(9, { beginner: true });
   check("the beginner game has no deals", !E.setFactoryDeal(bg, bg.players[0], b.id, one.ind));
 }
