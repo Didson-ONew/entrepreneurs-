@@ -159,12 +159,12 @@ for (const [key, per] of Object.entries(E.PERSONAS)) {
 
 console.log("\nThe wiring in the page");
 {
-  check("the upgrade button opens the picker when there is a choice", /const opts = growOptions\(state, human, b\);\s*if \(opts\.length > 1 \|\| \(opts\[0\] && opts\[0\]\.closed\)\) return onStartGrow\(b, opts\);/.test(ui));
+  check("the upgrade button opens the picker when there is a choice", /const opts = growOptions\(state, human, b\)\.filter\(\(o\) => !hubMove \|\| o\.plot !== hubMove\.to\);\s*if \(!opts\.length\) return;\s*if \(opts\.length > 1 \|\| \(opts\[0\] && opts\[0\]\.closed\)\) return onStartGrow\(b, opts\);/.test(ui));
   check("and otherwise passes the one plot and direction through", /type: "upgrade", bizId: b\.id, plot: one\.plot, dir: one\.dir/.test(ui));
   check("confirming the pick sends the chosen plot and its direction online", /type: "upgrade", bizId: pickMode\.biz\.id, plot: pick\.plot, dir: pick\.dir/.test(ui));
-  check("and offline it reaches doUpgrade with both", /doUpgrade\(state, human, pickMode\.biz, rngRef\.current, log, pick\.plot, pick\.dir\)/.test(ui));
-  check("the server passes the direction through", /E\.doUpgrade\(st, p, b, rng, lg, d\.plot, d\.dir, d\.branches\)/.test(fs.readFileSync(path.join(__dirname, "server.js"), "utf8")));
-  check("the board draws storeys from levels[plot], not from the industry", /foundBiz\.levels\[plotKeyStr\]/.test(ui) && !/SCALING\[bizInd\(foundBiz\)\] === "V"/.test(ui));
+  check("and offline it reaches doUpgrade with both", /doUpgrade\(state, human, pickMode\.biz, rngRef\.current, log, pick\.plot, pick\.dir, undefined, hub\)/.test(ui));
+  check("the server passes the direction through", /E\.doUpgrade\(st, p, b, rng, lg, d\.plot, d\.dir, d\.branches, d\.hub\)/.test(fs.readFileSync(path.join(__dirname, "server.js"), "utf8")));
+  check("the board draws storeys from levels[plot], not from the industry", /const storeysOn = \(biz, k\) => \(biz\.levels && biz\.levels\[k\]\)/.test(ui) && /storeysOn\(foundBiz, plotKeyStr\)/.test(ui) && !/SCALING\[bizInd\(foundBiz\)\] === "V"/.test(ui));
   check("only the player placing the hub gets the picker", /whoAwaited\(state\) === online\.seat/.test(ui) && /kind === "lh"\) setPickMode\(null\)/.test(ui));
   check("every plot's hover names its value", /plotValue\(\{ board \}, plotKeyStr\)\} plot value/.test(ui));
   check("and so does the inspector on click", /t\("Value:"\)\} <span className="text-gray-100">\$\{plotValue\(\{ board \}, selectedPlot\)\}/.test(ui));

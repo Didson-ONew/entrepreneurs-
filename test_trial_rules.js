@@ -331,7 +331,13 @@ section("A Retail branch is one floor, and its rent reaches the landlord");
       tenant.hand = [bp]; tenant.cash = 500;
       /* every other plot belongs to the rival, so any branch stands on their ground */
       Object.keys(st.board.cellOf).forEach((k) => { if (k !== home) st.board.owner[k] = A.id; });
-      if (!E.doLaunch(st, tenant, bp, E.mulberry32(seed), quiet, [home])) continue;
+      /* left to itself a chain would rather stand where there is no landlord at all */
+      const next = [];
+      for (const k of Object.keys(st.board.graph)) {
+        const c = st.board.cellOf[k], h = st.board.cellOf[home];
+        if (!(k in st.board.occupiedBy) && !st.board.lhPlots.includes(k) && Math.abs(c.r - h.r) + Math.abs(c.c - h.c) === 1 && !next.some((x) => st.board.cellOf[x].r === c.r && st.board.cellOf[x].c === c.c)) next.push(k);
+      }
+      if (next.length < 2 || !E.doLaunch(st, tenant, bp, E.mulberry32(seed), quiet, [home], next.slice(0, 2))) continue;
       const b = E.activeBiz(tenant)[0];
       const spots = Object.keys(st.board.branches || {}).filter((k) => st.board.branches[k].bizId === b.id);
       if (!spots.length) continue;

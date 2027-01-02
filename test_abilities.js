@@ -10,7 +10,7 @@ const sb = { console, Math, Set, Map, Object, Array, JSON, String, Number, box }
 vm.createContext(sb);
 vm.runInContext(src.slice(0, src.indexOf("/* ============================== REACT UI ============================== */"))
   .replace(/^\s*(import|export)\s.*$/gm, "") + `
-  box.E = { initGame, mulberry32, byId, doLaunch, doUpgrade, doOpenHub, canOpenHub, doBuyPlot, doReclaim, sellCompany, BP_DATA,
+  box.E = { initGame, mulberry32, byId, doLaunch, doUpgrade, canMoveHub, bestHubMove, lhPlaceable, freeSpaces, plotIsGap, factoryDeals, factoryDeal, setFactoryDeal, bandRevenue, doBuyPlot, doReclaim, sellCompany, BP_DATA,
     newBusiness, orthOf, plotFree, plotIsGap, gapsBeside, wingPlots, plotBuyable, lhPlaceable, businessCanProduce, bizPotBill,
     quarterBill, runProduction, runBandRevenue, runHotelTrade, runB2B, hotelTrade, techClients, bandIcons, bandPrice, price,
     reachableDistricts, lhDistricts, footprintDistricts, branchPlotsOf, branchOptions, upgradeBlockedReason, launchBlockedReason,
@@ -44,12 +44,11 @@ section("Retail: a branch per level, or no launch and no upgrade");
   const st = game(3), me = st.players[0], rival = st.players[1];
   const home = plots(st)[0]; st.board.owner[home] = me.id;
   const bp = card("RE", 1); me.hand = [bp];
-  check("no empty owned plot next door: the launch is refused", !E.doLaunch(st, me, bp, E.mulberry32(1), quiet, [home]) && me.cash === 1000);
-  check("and the card says why", !!E.launchBlockedReason(st, me, bp));
   const next = plots(st).filter((k) => touch(dOf(st, k), dOf(st, home)));
   const far = plots(st).find((k) => dOf(st, k) !== dOf(st, home) && !touch(dOf(st, k), dOf(st, home)));
   st.board.owner[far] = me.id; st.board.owner[next[0]] = rival.id;
   check("a plot that is not next door is refused", !E.doLaunch(st, me, bp, E.mulberry32(1), quiet, [home], [far]));
+  check("an empty plot nobody owns is refused", !E.doLaunch(st, me, bp, E.mulberry32(1), quiet, [home], [next[1]]));
   const free = E.discsFree(st, me);
   check("a rival's empty plot next door will do", E.doLaunch(st, me, bp, E.mulberry32(1), quiet, [home], [next[0]]));
   const b = me.businesses[0];
@@ -57,36 +56,49 @@ section("Retail: a branch per level, or no launch and no upgrade");
   check("it sells in both districts and no other", [...E.reachableDistricts(st, b)].sort().join() === [dOf(st, home), dOf(st, next[0])].sort().join());
   rival.cash = 0; E.runProduction(st, quiet);
   check("and the branch pays its landlord rent", rival.cash === E.plotRentRate(st, next[0]), `$${rival.cash}`);
-  delete st.board.owner[far];
-  check("no ground for a second branch: the upgrade is refused", !E.doUpgrade(st, me, b, E.mulberry32(1), quiet));
-  const more = plots(st).find((k) => !(k in st.board.owner) && E.plotFree(st.board, k) && ![dOf(st, home), dOf(st, next[0])].includes(dOf(st, k)) && touch(dOf(st, k), dOf(st, next[0])));
-  st.board.owner[more] = me.id;
   const loans = me.discsInBank; me.discsInBank += E.discsFree(st, me);
-  check("with no disc left either", !E.doUpgrade(st, me, b, E.mulberry32(1), quiet) && /disc/.test(E.upgradeBlockedReason(st, me, b).k));
+  check("with no disc left the upgrade is refused", !E.doUpgrade(st, me, b, E.mulberry32(1), quiet) && /disc/.test(E.upgradeBlockedReason(st, me, b).k));
   me.discsInBank = loans;
-  check("with both, it upgrades and opens its second branch", E.doUpgrade(st, me, b, E.mulberry32(1), quiet) && E.branchPlotsOf(st.board, b).length === 2);
+  const dk = (k) => k.split(",").slice(0, 2).join(",");
+  const gap = E.freeSpaces(st.board).find((k) => ![dOf(st, home), dOf(st, next[0])].includes(dk(k)) && touch(dk(k), dOf(st, next[0])));
+  const bill = E.quarterBill(st, me) - E.bizPotBill(st, b), had = E.discsFree(st, me);
+  check("a space with no plot will do for the next one", E.doUpgrade(st, me, b, E.mulberry32(1), quiet, undefined, undefined, [gap]) && E.branchPlotsOf(st.board, b).includes(gap));
+  check("it still takes a disc", E.discsFree(st, me) === had - 1);
+  check("and costs no rent", E.quarterBill(st, me) - E.bizPotBill(st, b) === bill, `$${E.quarterBill(st, me) - E.bizPotBill(st, b)}`);
+  check("the chain sells there", E.reachableDistricts(st, b).has(dk(gap)));
+  check("the space can never be bought", !E.plotBuyable(st.board, gap));
   E.sellCompany(st, me, b, true);
-  check("in distress the branches come off the board", E.branchPlotsOf(st.board, b).length === 0);
+  check("in distress the branches come off the board", E.branchPlotsOf(st.board, b).length === 0 && !(gap in st.board.occupiedBy));
 }
 
-section("Hospitality: $3 from every structure round it, once Revenue is paid");
+section("Hospitality: its level x the level of every structure round it, once Revenue is paid");
 {
   const st = game(5), me = st.players[0], rival = st.players[1];
   const home = plots(st).find((k) => E.orthOf(st.board, k).length >= 3);
   const [a, b, c] = E.orthOf(st.board, home);
   const ho = stand(st, me, "HO", 1, [home]);
-  stand(st, rival, "TE", 1, [a]); stand(st, me, "UT", 1, [b]); st.board.lhPlots.push(c);
+  const te = stand(st, rival, "TE", 1, [a]); stand(st, me, "UT", 1, [b]); st.board.lhPlots.push(c);
   const t = E.hotelTrade(st, me, ho);
-  check("a hub, a rival's building and one of your own: $6", t.total === 6 && t.hubs === 1 && t.own === 1, `$${t.total}`);
+  check("Level 1: $2 for a hub, $1 for a rival's Level 1, nothing for your own", t.total === 3 && t.hubs === 2 && t.own === 1, `$${t.total}`);
   me.cash = 0; rival.cash = 100; E.runHotelTrade(st, quiet);
-  check("the bank pays for the hub and the rival for the building", me.cash === 6 && rival.cash === 97, `$${me.cash}, $${rival.cash}`);
-  me.cash = 0; rival.cash = 2; E.runHotelTrade(st, quiet);
-  check("a rival who is short pays what they have", me.cash === 5 && rival.cash === 0);
+  check("the bank pays for the hub and the rival for the building", me.cash === 3 && rival.cash === 99, `$${me.cash}, $${rival.cash}`);
+  te.level = 3; me.cash = 0; rival.cash = 2; E.runHotelTrade(st, quiet);
+  check("a rival who is short pays what they have", me.cash === 4 && rival.cash === 0);
   rival.businesses[0].distressed = true;
-  check("a shell in the bank pays nothing", E.hotelTrade(st, me, ho).total === 3);
+  check("a shell in the bank pays nothing", E.hotelTrade(st, me, ho).total === 2);
   rival.businesses[0].distressed = false;
+  st.board.lhPlots = []; ho.level = 2;
+  check("a Level 3 company beside a Level 2 hotel pays it $6", E.hotelTrade(st, me, ho).total === 6, `$${E.hotelTrade(st, me, ho).total}`);
+  delete st.board.occupiedBy[b]; me.businesses = [ho];
+  te.footprint.push(b); st.board.occupiedBy[b] = te.id;
+  check("once, however many of its plots are in reach", E.hotelTrade(st, me, ho).total === 6);
+  ho.level = 1;
   const corner = plots(st).find((k) => st.board.graph[home].has(k) && !E.orthOf(st.board, home).includes(k));
-  if (corner) { stand(st, rival, "TE", 1, [corner]); const two = E.hotelTrade(st, me, ho).total; check("corners do not count at Level 1", two === 6, `$${two}`); }
+  if (corner) { stand(st, rival, "TE", 1, [corner]); check("corners do not count at Level 1", E.hotelTrade(st, me, ho).total === 3); }
+  const s2 = game(5), m2 = s2.players[0], r2 = s2.players[1];
+  const h2 = stand(s2, m2, "HO", 3, [home]), re = stand(s2, r2, "RE", 3, [plots(s2).find((k) => E.orthOf(s2.board, home).includes(k))]);
+  s2.board.occupiedBy = { [home]: h2.id, [a]: re.id }; s2.board.branches = { [a]: { bizId: re.id, playerId: r2.id } };
+  check("a branch is a Level 1 building, whatever its chain is", E.hotelTrade(s2, m2, h2).total === 3, `$${E.hotelTrade(s2, m2, h2).total}`);
 }
 
 section("Healthcare: its own district and one hub district per level");
@@ -99,17 +111,34 @@ section("Healthcare: its own district and one hub district per level");
   for (const l of [1, 2, 3, 4]) { b.level = l; check(`Level ${l} reaches ${l + 1} districts`, E.reachableDistricts(st, b).size === l + 1, `${E.reachableDistricts(st, b).size}`); }
 }
 
-section("Manufacturing may use the price of the icons it borrows");
+section("Manufacturing: a side deal with one other industry, at that industry's price");
 {
-  const st = game(9), me = st.players[0];
-  let ok = true;
-  for (const k of plots(st).slice(0, 20)) {
-    const b = E.newBusiness(card("MA", 1), [k], 1, st);
-    const rows = st.demand.tiles[dOf(st, k)].rows;
-    const best = Math.max(E.price(st.pm, "MA"), ...rows.map((r) => E.price(st.pm, r)));
-    if (E.bandPrice(st, me, b) !== best) ok = false;
+  const st = game(9), me = st.players[0], rival = st.players[1];
+  let b = null;
+  for (const k of plots(st)) {
+    const x = E.newBusiness(card("MA", 1), [k], 1, st);
+    if (E.factoryDeals(st, me, x).length >= 3) { b = x; break; }
   }
-  check("its tiers read the best price in its district, its own included", ok);
+  st.board.owner[b.footprint[0]] = me.id; st.board.occupiedBy[b.footprint[0]] = b.id; me.businesses.push(b);
+  const [alone, one, two] = E.factoryDeals(st, me, b);
+  check("it borrows from one industry at a time, up to its level in icons", one.icons === alone.icons + 1 && two.icons === alone.icons + 1 && one.ind !== two.ind);
+  b.level = 2; const at2 = E.factoryDeals(st, me, b);
+  check("and never more than there are rows for", at2.slice(1).every((d) => d.icons - at2[0].icons <= 2)); b.level = 1;
+  check("its tiers read the better of the two prices", [one, two].every((d) => d.px === Math.max(E.price(st.pm, "MA"), E.price(st.pm, d.ind))));
+  check("the owner may name the industry", E.setFactoryDeal(st, me, b.id, one.ind) && E.bandRevenue(st, me, b).deal === one.ind);
+  check("nobody else may", !E.setFactoryDeal(st, rival, b.id, two.ind) && b.sellTo === one.ind);
+  check("nonsense is refused", !E.setFactoryDeal(st, me, b.id, "MA") && !E.setFactoryDeal(st, me, b.id, "XX"));
+  const was = E.price(st.pm, one.ind);
+  E.runBandRevenue(st, null);
+  check("its price falls $1 once Revenue is paid", E.price(st.pm, one.ind) === was - 1, `$${was} -> $${E.price(st.pm, one.ind)}`);
+  E.setFactoryDeal(st, me, b.id, "none"); const before = JSON.stringify(st.pm);
+  E.runBandRevenue(st, null);
+  check("with no deal, no price moves", JSON.stringify(st.pm) === before);
+  E.setFactoryDeal(st, me, b.id, ""); me.isHuman = true;
+  const auto = E.factoryDeal(st, me, b), best = Math.max(...E.factoryDeals(st, me, b).map((d) => d.pays));
+  check("left alone it takes the best-paying deal, and none when none helps", auto.pays === best && (!auto.ind || auto.pays > E.factoryDeals(st, me, b)[0].pays));
+  const bg = game(9, { beginner: true });
+  check("the beginner game has no deals", !E.setFactoryDeal(bg, bg.players[0], b.id, one.ind));
 }
 
 section("Technology: one more icon for every company of its suppliers' industries in the city");
@@ -164,18 +193,21 @@ section("White-Label Supplier: a wing where there is no plot");
   check("the game still saves and loads", JSON.stringify(JSON.parse(JSON.stringify(st.board.cellOf[gap]))) === JSON.stringify(st.board.cellOf[gap]));
 }
 
-section("Public Health Director: a hub instead of an upgrade");
+section("Public Health Director: a hub moves with an upgrade");
 {
   const st = game(17), me = st.players[0];
-  const spot = plots(st)[5];
-  check("nobody else may", !E.doOpenHub(st, me, spot, quiet));
+  const home = plots(st).find((k) => E.orthOf(st.board, k).length), from = plots(st)[40], to = plots(st).find((k) => k !== home && k !== from && !E.orthOf(st.board, home).includes(k) && E.lhPlaceable(st.board, k));
+  const b = stand(st, me, "MA", 1, [home]); st.board.lhPlots = [from]; me.isHuman = true;
+  const up = (hub) => E.doUpgrade(st, me, b, E.mulberry32(1), quiet, undefined, undefined, undefined, hub);
+  check("nobody else may", !up({ from, to }) && b.level === 1 && st.board.lhPlots[0] === from);
   me.persona = "preventive";
-  const cash = me.cash;
-  check("the Director may, free", E.doOpenHub(st, me, spot, quiet) && st.board.lhPlots.includes(spot) && me.cash === cash);
-  st.board.owner[plots(st)[6]] = st.players[1].id;
-  check("but not on land somebody owns", !E.doOpenHub(st, me, plots(st)[6], quiet));
-  const bg = game(17, { beginner: true }); bg.players[0].persona = "preventive";
-  check("and not in the beginner game, which has no upgrades", !E.canOpenHub(bg, bg.players[0]));
+  const taken = plots(st).find((k) => ![home, from, to].includes(k)); st.board.owner[taken] = st.players[1].id;
+  check("not onto land somebody owns, and then nothing is spent", !up({ from, to: taken }) && b.level === 1 && me.cash === 1000);
+  check("not a hub that is not there", !up({ from: taken, to }) && b.level === 1);
+  check("the Director upgrades and moves it", up({ from, to }) && b.level === 2 && st.board.lhPlots.join() === to);
+  check("no hub is added", st.board.lhPlots.length === 1);
+  const bg = game(17, { beginner: true }); bg.players[0].persona = "preventive"; bg.board.lhPlots = [from];
+  check("and not in the beginner game, which has no upgrades", !E.canMoveHub(bg, bg.players[0]));
 }
 console.log(fails ? `\n${fails} check(s) failed\n` : "\nall checks passed\n");
 process.exit(fails ? 1 : 0);

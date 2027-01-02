@@ -212,8 +212,9 @@ html, body { background-color: var(--ground); }
   .max-w-6xl { max-width: min(1880px, 99vw) !important; }
   .board-grid {
     align-items: start;
-    /* The board keeps its natural width; everything else shares the rest. */
-    grid-template-columns: auto minmax(0, 1fr);
+    /* The board scales itself to the room it is given, so the panels beside it are
+       promised theirs first: sized by content, they were squeezed to 36px at 1200. */
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 27%);
   }
   .board-col, .side-col {
     position: sticky;
@@ -294,6 +295,10 @@ html, body { background-color: var(--ground); }
   -webkit-tap-highlight-color: transparent;
 }
 .board-zoom button:disabled { opacity: .35; }
+.board-zoom { flex-wrap: wrap; }
+.board-zoom .view3d { display: inline-flex; gap: 4px; margin-left: 8px; }
+.city-plane { transition: transform .45s ease; }
+@media (prefers-reduced-motion: reduce) { .city-plane { transition: none; } }
 .board-zoom .pct {
   min-width: 52px; text-align: center;
   font-size: 12px; font-weight: 700; color: var(--ink-3);
@@ -315,7 +320,7 @@ html, body { background-color: var(--ground); }
 @media (min-width: 1500px) {
   .board-col {
     display: grid;
-    grid-template-columns: 360px auto;
+    grid-template-columns: 360px minmax(0, 1fr);
     gap: 0.7rem;
     align-items: start;
     overflow: visible;
