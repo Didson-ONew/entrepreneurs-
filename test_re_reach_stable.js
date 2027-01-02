@@ -55,7 +55,7 @@ if (found) {
   const key = (s) => [...s].sort().join("|");
 
   const home = E.footprintDistricts(st.board, biz.footprint);
-  const open = E.branchPlotsOf(st.board, biz).filter((k) => k in st.board.owner);   // a branch whose ground was sold is shut
+  const open = E.branchPlotsOf(st.board, biz).filter((k) => k in st.board.owner || !(k in st.board.graph));   // a branch whose ground was sold is shut; a space with no plot cannot be
   const branches = new Set(open.map((k) => { const c = st.board.cellOf[k]; return `${c.r},${c.c}`; }));
   const before = E.reachableDistricts(st, biz);
 

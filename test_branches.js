@@ -31,7 +31,7 @@ vm.createContext(sandbox);
 vm.runInContext(src.slice(0, cut).replace(/^\s*(import|export)\s.*$/gm, "") + `
   box.e = { initGame, mulberry32, doLaunch, sellCompany, BP_DATA, byId, plotCount,
             districtCount, discsFree, discsPerPlayer, plotValue, plotFree, orthOf,
-            branchPlotsOf, branchDistricts, branchesWanted, hoBonusUnits,
+            branchPlotsOf, branchDistricts, plotIsGap, branchesWanted, hoBonusUnits,
             reachableDistricts, footprintDistricts, activeBiz, bizInd };
 `, sandbox);
 const E = box.e;
@@ -84,12 +84,12 @@ section("a home shop and one branch per level, each holding its own ground");
     const br = E.branchPlotsOf(st.board, biz);
     const want = lvl;
     check(`level ${lvl}: opens ${want} branch(es)`, br.length === want, `${br.length}`);
-    const held = br.every((k) => st.board.owner[k] === me.id);
-    check(`level ${lvl}: every branch holds its plot`, held);
+    const held = br.every((k) => st.board.owner[k] === me.id || (E.plotIsGap(st.board, k) && !(k in st.board.owner)));
+    check(`level ${lvl}: every branch stands on owned land, or where there is no plot`, held);
     const blocked = br.every((k) => !E.plotFree(st.board, k));
     check(`level ${lvl}: and nobody can build there`, blocked);
     const used = E.discsPerPlayer(st) - E.discsFree(st, me);
-    check(`level ${lvl}: costs ${2 + 2 * want} discs - the ground and the shop on it are one each`, used === 2 + 2 * want, `${used}`);
+    check(`level ${lvl}: a disc for every shop and every plot owned`, used === 2 + want + lvl, `${used}`);
     /* Each branch must sit next to something the chain already covered when it was
        opened. Checked by growing the blob back out from home one branch at a time:
        if any branch is unreachable from the rest, the chain is not connected. */
@@ -198,7 +198,8 @@ section("sold, the shopfronts come down");
   /* The shopfront goes; the deed does not. A branch now opens on ground somebody
      already owns, so closing one cannot dispossess them - it used to seize free land
      and giving that back was right, but there is nothing to give back now. */
-  check("their ground is still its owner's", br.every((k) => st.board.owner[k] === me.id));
+  check("land stays its owner's, and a space goes back to being nobody's",
+    br.every((k) => (E.plotIsGap(st.board, k) ? !(k in st.board.owner) && !(k in st.board.occupiedBy) : st.board.owner[k] === me.id)));
   check("and their plots are free to build on", br.every((k) => E.plotFree(st.board, k)));
   const after = E.discsPerPlayer(st) - E.discsFree(st, me);
   check("the company's disc comes back", after < before, `${before} -> ${after}`);

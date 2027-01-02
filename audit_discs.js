@@ -39,7 +39,7 @@ const NEEDLES = {
   discs: "const DISCS_PER_PLAYER = 12;",
   used: "function discsUsed(state, p) {\n  /* A branch is a disc with a shop on it, on your own ground as much as on a rival's. */\n  const branches = Object.values(state.board.branches || {}).filter((b) => b.playerId === p.id).length;\n  return discsForGround(state, p) + companySlotsUsed(p) + branches + p.discsInBank;\n}",
   blocked: 'function upgradeBlockedReason(state, p, b) {\n  if (b.isHQ) return logMsg("is a Megacorp HQ");',
-  doUpgrade: "function doUpgrade(state, p, b, rng, log, manualPlot, dir, branches) {\n  if (isBeginner(state)) return false;      // no UPGRADE in the teaching game\n  if (b.upgraded) return false;",
+  doUpgrade: "function doUpgrade(state, p, b, rng, log, manualPlot, dir, branches, hubMove) {\n  if (isBeginner(state)) return false;      // no UPGRADE in the teaching game\n  if (b.upgraded) return false;",
   rd: "    const candidates = starved ? [] : activeBiz(p).filter((b) => !b.upgraded",
 };
 for (const [k, v] of Object.entries(NEEDLES)) {

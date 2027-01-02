@@ -1,13 +1,21 @@
 /* The Public Health Director persona, end to end through the real interface.
 
-   test_preventive.js proves the rule itself. This proves the part that was actually
-   broken: that the demand grid a human clicks offers those extra columns. It drives a
+   test_preventive.js proves the rule itself. This proves the part a player touches:
+   that the demand grid a human clicks offers what the rules allow, no more and no less. It drives a
    real online game over HTTP until a preventive player's level-1 clinic is delivering,
    then opens a browser on that seat and counts the cells the page marks clickable.
 
    Run the server first, then: node test_preventive_ui.js
 */
 const { chromium } = require("playwright-core");
+
+const fs = require("fs"), path = require("path"), vm = require("vm");
+const src = fs.readFileSync(path.join(__dirname, "EntrepreneursGame.jsx"), "utf8");
+const box = {}, sandbox = { console, Math, Set, Object, Array, JSON, Map, box };
+vm.createContext(sandbox);
+vm.runInContext(src.slice(0, src.indexOf("/* ============================== REACT UI ============================== */"))
+  .replace(/^\s*(import|export)\s.*$/gm, "") + "\nbox.E = { eligibleSlotsFor };", sandbox);
+const E = box.E;
 
 const BASE = process.env.BASE || "http://127.0.0.1:8080";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -166,21 +174,13 @@ async function driveToHcDelivery(code, token, maxSteps = 4000) {
   });
   console.log(`the page offers ${clickable} clickable Healthcare cell(s)`);
 
-  /* Without the persona a level-N clinic reaches N columns per reachable district.
-     With it, it reaches all four - so more cells are on offer than the level allows. */
-  const homeTiles = [...HOME(st, biz)];
-  const openWithinLevel = homeTiles.reduce((acc, tk) => {
-    const t = st.demand.tiles[tk];
-    let k = 0;
-    t.rows.forEach((ind, ri) => {
-      if (ind !== "HC" || (ri >= 2 && st.quarter <= 4)) return;
-      k += biz.level;   // every column within its level is open: icons are never used up
-    });
-    return acc + k;
-  }, 0);
-  console.log(`its own district(s) offer ${openWithinLevel} cell(s) within its level`);
-  check("the page offers cells beyond the clinic's own level - the persona is live in the UI",
-    clickable > openWithinLevel);
+  /* In the full game the Director's gift is the hub that moves with an upgrade; the extra
+     columns are the beginner game's. So what has to hold here is that the page offers
+     exactly what the rules engine allows: its own district and its hub districts. Before,
+     this asked for more cells than the level, which only a lucky hub could give. */
+  const allowed = E.eligibleSlotsFor(st, biz, st.players[0]).filter((x) => !x.cross).length;
+  console.log(`the rules allow ${allowed}`);
+  check("the page offers exactly the cells the rules allow", clickable === allowed && clickable > 0);
 
   // and one of them can actually be clicked through to a sale
   const cashBefore = st.players[0].cash;

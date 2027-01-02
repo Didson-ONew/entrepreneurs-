@@ -459,7 +459,7 @@ export const RULEBOOK_PT = [
           "Serviços Públicos: um bloco de distritos tão largo quanto o nível dela.",
           "Varejo: mais um distrito para cada filial, e uma filial para cada nível. Veja 'Filiais do Varejo'.",
           "Saúde: um distrito com centro logístico para cada nível, sem encostar em nenhum. Uma empresa de Nível 4 alcança cinco distritos.",
-          "Manufatura: até o nível dela em ícones das linhas de outros setores no distrito onde está. As faixas dela podem ser conferidas contra o preço de um desses setores.",
+          "Manufatura: um negócio paralelo. Ela pode tomar emprestados ícones das linhas de UM outro setor do distrito onde está, até o nível dela, e as faixas são conferidas contra o melhor dos dois preços. Depois que todos receberam, o preço desse setor cai $1. Sem empréstimo, nada cai.",
           "Tecnologia: um ícone para cada empresa na cidade, sua ou não, dos setores impressos como fornecedores na carta dela.",
           "Hotelaria: nenhum ícone a mais. Ela recebe dinheiro, como abaixo."
         ]
@@ -468,7 +468,7 @@ export const RULEBOOK_PT = [
         "h": "O movimento do hotel"
       },
       {
-        "p": "No fim da Receita, depois que todos receberam, cada empresa de Hotelaria recebe $3 por construção a até o nível dela em lotes, contando pelos lados e nunca pelos cantos. Todo lote construído é uma construção, então uma empresa em três lotes conta três vezes; filiais, centros logísticos e sedes de Megacorporação também contam. O banco paga pelos centros. O dono de qualquer outra construção paga por ela, mesmo que a empresa esteja fechada. As suas próprias construções e as que estão no banco não pagam nada. Quem não tem o bastante paga o que tiver: ninguém vende nada por causa disso."
+        "p": "No fim da Receita, depois que todos receberam, cada empresa de Hotelaria cobra de toda construção a até o nível dela em lotes, contando pelos lados e nunca pelos cantos. Cada uma paga o nível do hotel vezes o próprio nível, em dólares: uma empresa de Nível 3 ao alcance de um hotel de Nível 2 paga $6. Uma empresa paga uma vez só, pelo nível inteiro, não importa quantos lotes dela estejam ao alcance. Uma filial é um prédio de Nível 1, e a sede de uma Megacorporação mantém o nível da empresa. Um centro logístico é de Nível 2, e quem paga é o banco. O dono de qualquer outra construção paga por ela, mesmo que a empresa esteja fechada. As suas próprias construções e as que estão no banco não pagam nada. Quem não tem o bastante paga o que tiver: ninguém vende nada por causa disso."
       },
       {
         "h": "Empresas fechadas"
@@ -507,7 +507,7 @@ export const RULEBOOK_PT = [
         ]
       },
       {
-        "note": "Estas regras são um teste, não uma edição: o manual continua v23 até uma mesa dizer se elas se sustentam. Medido em 800 partidas de bots com quatro jogadores em 1 de janeiro de 2027, uma empresa fica com 42% a 66% do OPEX dela como lucro num trimestre médio, seja qual for o setor: Hotelaria 42%, Varejo 52%, Manufatura 57%, Serviços Públicos 58%, Tecnologia 61%, Saúde 66%. Um trimestre de empresa em cada oito dá prejuízo."
+        "note": "Estas regras são um teste, não uma edição: o manual continua v23 até uma mesa dizer se elas se sustentam. Medido em 1000 partidas de bots com quatro jogadores em 2 de janeiro de 2027, uma empresa fica com 44% a 65% do OPEX dela como lucro num trimestre médio, seja qual for o setor: Hotelaria 44%, Manufatura 50%, Varejo 52%, Tecnologia 55%, Serviços Públicos 60%, Saúde 65%. Um trimestre de empresa em cada oito dá prejuízo."
       }
     ]
   },
@@ -1318,15 +1318,15 @@ export const RULEBOOK_PT = [
             ],
             [
               "Varejo",
-              "O próprio distrito e mais um por filial: uma filial por nível, cada uma num lote vazio com dono, num distrito vizinho à rede. Nunca usa centros logísticos."
+              "O próprio distrito e mais um por filial: uma filial por nível, cada uma num lote vazio com dono ou num espaço sem lote, num distrito vizinho à rede. Nunca usa centros logísticos."
             ],
             [
               "Hotelaria",
-              "Recebe $3 no fim da Receita por cada construção a até [nível] lotes dela: o banco paga pelos centros logísticos, e os outros donos pagam pelas deles."
+              "No fim da Receita recebe o seu nível x o nível de cada construção a até [nível] lotes dela: o banco paga pelos centros logísticos, que são de Nível 2, e os outros donos pagam pelas deles."
             ],
             [
               "Manufatura",
-              "Conta até [nível] ícones das fileiras de outros setores no distrito onde está, e pode usar o preço deles."
+              "Pode tomar emprestados até [nível] ícones de UM outro setor do distrito onde está, pelo preço desse setor, que então cai $1."
             ],
             [
               "Saúde",
@@ -1343,14 +1343,14 @@ export const RULEBOOK_PT = [
         "h": "Filiais do Varejo"
       },
       {
-        "p": "O Varejo não alcança mais longe por declaração. Ele ABRE LOJAS: a sede e uma filial para cada nível. Uma rede de Nível 1 está em dois distritos e uma de Nível 4 em cinco, e ela conta os ícones de todos os distritos onde está. Ponha um disco e um prédio de Varejo no lote para marcar uma filial."
+        "p": "O Varejo não alcança mais longe por declaração. Ele ABRE LOJAS: a sede e uma filial para cada nível. Uma rede de Nível 1 está em dois distritos e uma de Nível 4 em cinco, e ela conta os ícones de todos os distritos onde está. Ponha um disco e um prédio de Varejo de um andar ali para marcar uma filial."
       },
       {
         "ul": [
-          "Uma filial só pode abrir num lote que ALGUÉM JÁ POSSUI - você ou um rival - e o lote precisa estar vazio. Ela não toma o terreno: a escritura continua com o dono.",
-          "Uma filial no lote de outra pessoa é um andar ali, e paga aluguel a ela pela tarifa do lote.",
+          "Uma filial abre num lote vazio que ALGUÉM JÁ POSSUI - você ou um rival - ou em um dos quatro espaços do distrito que não têm lote. Ela nunca toma o terreno: a escritura do lote continua com o dono, e o espaço não é de ninguém.",
+          "Uma filial no lote de outra pessoa é um andar ali, e paga aluguel a ela pela tarifa do lote. Num espaço sem lote não há aluguel, mas a filial usa o disco dela do mesmo jeito.",
           "Cada filial deve abrir num distrito ortogonalmente vizinho a um que a rede já cobre, contando o lote da própria empresa e as filiais existentes. A rede se liga; ela não salta.",
-          "As filiais abrem quando você lança a empresa, uma para cada nível dela, e quando você a expande, mais uma. Elas TÊM de abrir: sem disco livre para uma delas, ou sem lote vazio e com dono, você não pode lançar nem expandir. Retomar do banco uma empresa de Varejo, ou reformar uma construção em Varejo, conta como lançamento para isso.",
+          "As filiais abrem quando você lança a empresa, uma para cada nível dela, e quando você a expande, mais uma. Elas TÊM de abrir: sem disco livre para uma delas, ou sem lugar para ela, você não pode lançar nem expandir. Retomar do banco uma empresa de Varejo, ou reformar uma construção em Varejo, conta como lançamento para isso.",
           "Venda, funda ou perca a empresa e as filiais voltam para a sua reserva. O terreno fica com quem era dono."
         ]
       },
@@ -1740,7 +1740,7 @@ export const RULEBOOK_PT = [
             ],
             [
               "Diretor de Saúde Pública (HC)",
-              "Ao fazer a ação de Expandir, você pode abrir um Centro Logístico em qualquer lote vazio e sem dono, de graça, em vez de expandir uma empresa."
+              "Ao expandir uma empresa, você também pode mover um Centro Logístico para qualquer lote vazio e sem dono."
             ],
             [
               "Fornecedor White-Label (MA)",

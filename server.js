@@ -37,7 +37,7 @@ function loadEngine() {
       consumePlanningTurn, advanceResolution, humanCompleteResolutionAction, humanLiquidationDone,
       finishDelivery, finishQuarterAfterLH, finishQuarterAfterRepay, doPlaceLH, skipDelivery,
       humanDeliver, doRepayLoan, doLoan, doBuyPlot, doSellPlot, doSellBP, doSellCompany,
-      doLaunch, doRenovate, doDraw, doUpgrade, doOpenHub, claimMegacorp, doReposition, byId, activeBiz, repairBizIds,
+      doLaunch, doRenovate, doDraw, doUpgrade, setFactoryDeal, claimMegacorp, doReposition, byId, activeBiz, repairBizIds,
       eligibleSlotsFor, findDistressedTargets, renovationEligible, plotValue, discsFree,
       canLaunchMore, INDUSTRIES, LOAN_REPAY_RATE, SCALING, epTotal, canGoPublic, doReclaim, canReclaim,
       botResolveOneAction, botRepayLoans, botBuyEP, doBuyEP, epPrice,
@@ -386,8 +386,7 @@ function applyAction(room, seat, action, data) {
         ok = !!target && !!bp && E.doRenovate(st, p, target, bp, lg, d.branches);
       }
       else if (t === "research") ok = E.doDraw(st, p, d.ind, lg);
-      else if (t === "upgrade") { const b = p.businesses.find((x) => x.id === d.bizId); ok = !!b && E.doUpgrade(st, p, b, rng, lg, d.plot, d.dir, d.branches); }
-      else if (t === "openHub") ok = E.doOpenHub(st, p, d.plot, lg);
+      else if (t === "upgrade") { const b = p.businesses.find((x) => x.id === d.bizId); ok = !!b && E.doUpgrade(st, p, b, rng, lg, d.plot, d.dir, d.branches, d.hub); }
       else if (t === "megacorp") {
         if (!E.canGoPublic(st, p)) return { error: "You cannot go public: no Megacorp tile matches your companies." };
         const hq = p.businesses.find((x) => x.id === d.hqId); ok = E.claimMegacorp(st, p, lg, hq);
@@ -408,6 +407,11 @@ function applyAction(room, seat, action, data) {
          second pile of goods, so waiting on it too stranded Manufacturing on a panel
          it could not act on. Matches the single-player path. */
       if ((st.deliveryRemaining[b.id] || 0) <= 0) E.finishDelivery(st, lg, rng);
+      break;
+    }
+    /* A standing order, not a move: it may be changed at any moment of the game. */
+    case "factoryDeal": {
+      if (!E.setFactoryDeal(st, p, d.bizId, d.ind)) return { error: "That company cannot make that deal." };
       break;
     }
     case "supplyChain": {
